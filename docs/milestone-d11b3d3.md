@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: none
 
-Next session entry point: Step 7 of the accepted plan of M1 in `docs/milestone-d11b3d3.md` ran on 2026-12-26: the rehearsal, T1, T2 and T3 passed and are recorded under Verification Results of M1. Land the change of steps 1 to 7 under the owner's separate commit and push authority, and record the landing under Closure Evidence of M1.
+Next session entry point: M1 in `docs/milestone-d11b3d3.md` is Complete: its change landed as commit `3851938e8c87d77180e84c2b72c3b4e482c70c58` (Closure Evidence of M1). File the GitHub issue that D3 places after the fix under the owner's separate issue authority, and record its number and state in the detail of M1. M2 is Blocked until G1 hands over the consumer pair.
 
 ## Milestone
 
@@ -15,11 +15,11 @@ Next session entry point: Step 7 of the accepted plan of M1 in `docs/milestone-d
 
 | ID | Work unit | Type | Status | Ready | Deps | Done when / Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| M1 | Limit sudoers delegation to IOC units | Milestone | In progress | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
+| M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Blocked | No | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | G1 | Gate consumers for the acceptance runs | External gate | Open | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 
-Milestone tally: 3 assigned work items (1 In progress, 1 Blocked, 1 Open).
+Milestone tally: 3 assigned work items (1 Complete, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -45,7 +45,7 @@ Milestone tally: 3 assigned work items (1 In progress, 1 Blocked, 1 Open).
 Origin: d11b3d3 / M1
 Identity History: none
 GitHub Issue: none
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -593,7 +593,7 @@ SHA-256 at the series: test `15647fd4a73eb5c18b737590baf678f4366de13b88ccf1e51d6
 
 ##### Closure Evidence
 
-- none
+- The change of steps 1 to 7 landed as commit `3851938e8c87d77180e84c2b72c3b4e482c70c58` on `master`. Observed at 2026-12-26T21:44Z (2026-12-26 13:44 PST): after `git fetch`, `origin/master` named that commit, `git ls-remote origin refs/heads/master` printed the same commit, and `git diff --name-only HEAD origin/master` printed nothing. Recheck with `git fetch` and `git branch -r --contains 3851938e8c87d77180e84c2b72c3b4e482c70c58`, which names `origin/master`.
 
 ##### GitHub Projection
 
