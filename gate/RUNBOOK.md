@@ -154,6 +154,14 @@ Required to continue:
 - `usera`, `userb`, and `opc` have systemd linger enabled; and
 - `/opt/epics-iocs` is `root:ioc` with mode `2775`.
 
+The system-infra suite also needs the locale `en_US.UTF-8` on each consumer:
+one check of its delegation-boundary step asks sudo from a caller under that
+locale and closes as `SKIP` without it, and step 2 accepts no `SKIP`.
+
+```bash
+ssh vmadmin@<host> '[ "$(LC_ALL=en_US.UTF-8 locale charmap 2>/dev/null)" = "UTF-8" ] && echo "LOCALE OK" || echo "LOCALE FAIL"'
+```
+
 ### 3. Candidate tree and installed runner
 
 Make `<repo-root>` a clean clone of the gated commit, the commit every Gate
@@ -655,7 +663,7 @@ is both an `ioc` member and a lingering local user.
 | S8 | Crash-pattern detection | A configured distinctive token produces the documented post-initialization warning. |
 | S9 | Working-directory conformance | An unwritable directory warns; a parent-reference path is rejected without override. |
 | S10 | Console access | Operators attach and monitor; observers and non-root inspect callers are denied at their defined gates. |
-| S11 | Sudo-version boundary | The emitted sudoers branch produces its documented malformed-name result. |
+| S11 | Sudo-version boundary | The installed sudoers form refuses the malformed unit name at the sudo gate, in the wording of that form. |
 | S12 | Log command | `opb`'s `ioc-runner log <ioc> -n 3` exits 0 with the IOC's last lines; `obs`'s exits 1 with `ioc group membership required`, while `obs` still reads the `ioc-srv:ioc 0644` log file directly. |
 | S13 | Site environment | `opa` writes a value into `/etc/procServ.d/site.env`, `opb` restarts the shared IOC and reads it with `epicsEnvShow`, `obs` cannot write the file, and `opa` returns it to its state before the scenario. |
 | S14 | Concurrent consoles | While `opb` monitors the shared IOC, `opa` attaches with `--detach-key ctrl-b`; a typed command's output reaches the monitor; `Ctrl-C` and `Ctrl-D` leave the procServ and IOC process IDs and the unit unchanged; the monitor survives the detach; `--detach-key ctrl-[` is refused before connecting. |

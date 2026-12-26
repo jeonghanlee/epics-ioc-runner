@@ -647,6 +647,41 @@ sudo bash tests/test-system-infra.bash
 IOC_RUNNER_TEST_MODE=source bash tests/test-container-lifecycle.bash
 ```
 
+### Sudoers Delegation Boundary
+
+Step `S06` of `test-system-infra.bash` asks sudo 5,294 times whether a member
+of `ioc` and a user outside `ioc` can run `systemctl` argument lists inside and
+outside the delegated set. It compares each answer with the IOC name rule and
+reads the policy that the host has installed, in either policy form.
+
+| Entry point | When to run it | What the run needs |
+| :--- | :--- | :--- |
+| `sudo bash tests/test-system-infra.bash`, or `run-all-tests.bash --system` | After a change of the sudoers policy that `bin/setup-system-infra.bash` writes, and on each host that accepts a release | Root, the policy of the tree under test installed by `make setup`, `setpriv` from `util-linux`, and the locale `en_US.UTF-8` |
+| `bash tests/run-sudoers-boundary-series.bash --out <directory>` | After a change of `tests/lib/test-sudoers-boundary.bash`, of step `S06`, of the driver, or of `tests/fixtures/sudoers-boundary-mutations.txt`; a change of the policy does not call for it | `docker`, network access for three image builds, and no privilege on the host |
+
+The step has these conditions:
+
+- It creates the accounts `epics-boundary-member` and `epics-boundary-outsider`
+  for its queries and removes them. It uses an account of either name that
+  exists already when `id` shows the groups the step needs, and does not
+  remove that account.
+- `make install` does not write the sudoers policy. A host that an earlier
+  release set up keeps its policy until `make setup` or
+  `bin/run-setup-system-infra.bash --full` runs again, and the step fails on
+  that policy.
+- Without the locale `en_US.UTF-8`, the step closes `utf8-locale-available`
+  and `utf8-caller-name-refused` as `SKIP`.
+- The step writes one record for each query under
+  `/tmp/ioc-runner-system-infra-queries.*`. It removes that directory when
+  every check of the step passes, and keeps it and prints its path otherwise.
+  `KEEP_WORKSPACE=1` keeps it in every case.
+
+The series installs each policy of its run table in a disposable container of
+one of three sudo versions (1.9.5p2, 1.9.13p3, and 1.9.16p2) and runs the
+suite there. It compares the query records and the states of the nineteen
+checks with the predictions of the table. Its exit status is 0 when every run
+ends as predicted, 1 when a run differs, and 2 when a run is incomplete.
+
 ### Native List-State Supplement
 
 `test-list-states.bash` exercises the full `list -vv` command with native
@@ -897,6 +932,7 @@ refusal line of the log, which has no `ERROR` word. When that tree lacks
 
 * **Accounts & Permissions**: Confirms `ioc-srv` user, `ioc` group, and `2770` SetGID collaborative directories.
 * **Security Policies**: Validates `/etc/sudoers.d/10-epics-ioc` syntax natively using `visudo`.
+* **Delegation Boundary**: Asks sudo, as a member of `ioc` and as a user outside it, about `systemctl` argument lists inside and outside the delegated set on the installed policy of either form (step `S06`, nineteen checks).
 * **Policy Ordering**: Confirms the `includedir` directive is the final active line in `/etc/sudoers`, ensuring drop-in NOPASSWD policies are not overridden by trailing user-specific rules.
 * **Installed Files**: Confirms installed runner, completion, systemd,
   logrotate, configuration, and log paths with their required ownership and

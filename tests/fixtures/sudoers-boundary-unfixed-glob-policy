@@ -1,0 +1,13 @@
+# Glob-form sudoers policy that setup-system-infra.bash wrote for a sudo older
+# than 1.9.10 before the delegation was limited to IOC units. '*' matches the
+# complete argument string, so these entries authorize further arguments
+# after the IOC unit, and under (root) such a sudo also accepts -g with a
+# group of the caller. The sudoers boundary series runs this file as the
+# failing reference of the glob form. It is not installed anywhere.
+%ioc ALL=(root) NOPASSWD: /usr/bin/systemctl start epics-@*.service, \
+                          /usr/bin/systemctl stop epics-@*.service, \
+                          /usr/bin/systemctl restart epics-@*.service, \
+                          /usr/bin/systemctl status epics-@*.service, \
+                          /usr/bin/systemctl enable epics-@*.service, \
+                          /usr/bin/systemctl disable epics-@*.service, \
+                          /usr/bin/systemctl daemon-reload

@@ -92,6 +92,8 @@ declare -g -a SOURCE_CHECK_IDS=(
     "${SUITE_ID}.S19.sudoers-regex.identical"
     "${SUITE_ID}.S19.runner-name.max-length-64"
     "${SUITE_ID}.S19.runner-sudoers-name-contracts.agree"
+    "${SUITE_ID}.S19.sudoers-regex.equals-example"
+    "${SUITE_ID}.S19.sudoers-glob.equals-example"
     "${SUITE_ID}.S20.unbalanced-quote-not-fatal"
     "${SUITE_ID}.S20.unbalanced-quote-corroborates"
     "${SUITE_ID}.S20.pattern-unbalanced-quote"
@@ -1381,14 +1383,185 @@ function test_pipefail_help_probe_contract {
         "${SUITE_ID}.S18.pipefail-help-probe-pattern.absent"
 }
 
-# Verifies that the runner IOC-name source contract and the regex-form sudoers
-# source contract use the same character classes and maximum length. The glob
-# fallback for sudo versions older than 1.9.10 is intentionally outside this
-# parity contract.
+# Prints the default value of one `declare -g NAME="..."` line of a script
+# source. A value of the form ${OVERRIDE:-default} yields its default.
+function declared_default_value {
+    local source_text="$1"
+    local name="$2"
+    local line=""
+    local value=""
+    local override_shape='^\$\{[A-Za-z0-9_]+:-(.*)\}$'
+
+    while IFS= read -r line; do
+        if [[ "${line}" == "declare -g ${name}=\""*"\"" ]]; then
+            value="${line#*=\"}"
+            value="${value%\"}"
+            if [[ "${value}" =~ ${override_shape} ]]; then
+                value="${BASH_REMATCH[1]}"
+            fi
+            printf '%s' "${value}"
+            return 0
+        fi
+    done <<< "${source_text}"
+    return 1
+}
+
+# Prints the entries of one sudoers policy form as the setup source writes
+# them: the body of the numbered `cat <<EOF > "${tmp_sudoers}"` here-document
+# without its comment lines, with the three variables it uses resolved to
+# their declared defaults and the two escapes of an unquoted here-document
+# (a doubled backslash and a backslash before a dollar sign) reduced. This
+# reads the source text only; it does not run setup.
+function setup_sudoers_entries {
+    local source_text="$1"
+    local wanted="$2"
+    local group=""
+    local systemctl=""
+    local first_chars=""
+    local line=""
+    local block=0
+    local inside=0
+    local found=0
+    local entries=""
+    local marker=$'\001'
+    local backslash=$'\\'
+    local dollar='$'
+    # The opening line and the variable references are matched as the
+    # literal text of the source.
+    # shellcheck disable=SC2016
+    local opening='cat <<EOF > "${tmp_sudoers}"'
+    # shellcheck disable=SC2016
+    local group_reference='${SYSTEM_GROUP}'
+    # shellcheck disable=SC2016
+    local systemctl_reference='${SYSTEMCTL_BIN}'
+    # shellcheck disable=SC2016
+    local first_chars_reference='${SUDOERS_NAME_FIRST_CHARS}'
+
+    group=$(declared_default_value "${source_text}" SYSTEM_GROUP) || return 1
+    systemctl=$(declared_default_value "${source_text}" SYSTEMCTL_BIN) || return 1
+    first_chars=$(declared_default_value "${source_text}" SUDOERS_NAME_FIRST_CHARS) || return 1
+
+    while IFS= read -r line; do
+        if (( ! inside )); then
+            if [[ "${line}" == *"${opening}" ]]; then
+                block=$((block + 1))
+                if (( block == wanted )); then
+                    inside=1
+                    found=1
+                fi
+            fi
+            continue
+        fi
+        if [[ "${line}" == "EOF" ]]; then
+            break
+        fi
+        if [[ "${line}" == "#"* ]]; then
+            continue
+        fi
+        line="${line//"${group_reference}"/${group}}"
+        line="${line//"${systemctl_reference}"/${systemctl}}"
+        line="${line//"${first_chars_reference}"/${first_chars}}"
+        line="${line//"${backslash}${backslash}"/${marker}}"
+        line="${line//"${backslash}${dollar}"/${dollar}}"
+        line="${line//"${marker}"/${backslash}}"
+        entries+="${line}"$'\n'
+    done <<< "${source_text}"
+    if (( ! found )); then
+        return 1
+    fi
+    printf '%s' "${entries}"
+}
+
+# Prints the characters of a text in ascending byte order without repeats.
+# With ranges=1 the text is the body of a bracket expression and a range such
+# as A-Z stands for every byte from its first to its last character; with
+# ranges=0 every character stands for itself.
+function sorted_characters {
+    local text="$1"
+    local ranges="$2"
+    local -A seen=()
+    local index=0
+    local low=0
+    local high=0
+    local code=0
+    local octal=""
+    local char=""
+    local sorted=""
+
+    while (( index < ${#text} )); do
+        printf -v low '%d' "'${text:index:1}"
+        if (( ranges && index + 2 < ${#text} )) && [[ "${text:index+1:1}" == "-" ]]; then
+            printf -v high '%d' "'${text:index+2:1}"
+            index=$((index + 3))
+        else
+            high="${low}"
+            index=$((index + 1))
+        fi
+        for (( code = low; code <= high; code++ )); do
+            seen[${code}]=1
+        done
+    done
+    for (( code = 1; code < 256; code++ )); do
+        if [[ -n "${seen[${code}]:-}" ]]; then
+            printf -v octal '%03o' "${code}"
+            printf -v char '%b' "\\0${octal}"
+            sorted+="${char}"
+        fi
+    done
+    printf '%s' "${sorted}"
+}
+
+# Prints "same" when two texts hold the same lines, and otherwise the number
+# of the first line that differs with that line of each text.
+function first_line_difference {
+    local left_text="$1"
+    local right_text="$2"
+    local -a left_lines=()
+    local -a right_lines=()
+    local index=0
+    local count=0
+
+    if [[ -n "${left_text}" ]]; then
+        mapfile -t left_lines <<< "${left_text%$'\n'}"
+    fi
+    if [[ -n "${right_text}" ]]; then
+        mapfile -t right_lines <<< "${right_text%$'\n'}"
+    fi
+    count=${#left_lines[@]}
+    if (( ${#right_lines[@]} > count )); then
+        count=${#right_lines[@]}
+    fi
+    for (( index = 0; index < count; index++ )); do
+        if [[ "${left_lines[index]:-<no line>}" != "${right_lines[index]:-<no line>}" ]]; then
+            printf 'line %d: setup [%s] example [%s]' "$((index + 1))" \
+                "${left_lines[index]:-<no line>}" "${right_lines[index]:-<no line>}"
+            return 0
+        fi
+    done
+    if (( count == 0 )); then
+        printf '%s' "no entry read"
+        return 0
+    fi
+    printf '%s' "same"
+}
+
+# Verifies the IOC-name source contract of the sudoers policy. The name rule
+# of the runner and the two character lists of the regex entries that setup
+# writes hold the same characters and the same maximum length; the lists are
+# compared character by character, so a range in a list of setup fails the
+# comparison. The entries that setup writes for each policy form equal the
+# entries of the example policy of that form. The checks read source text;
+# the system-infra suite asks sudo about the installed policy.
 function test_ioc_name_source_contract {
     local step="$1"
     local runner_script="${REPO_TOP}/bin/ioc-runner"
     local setup_script="${REPO_TOP}/bin/setup-system-infra.bash"
+    local regex_example="${REPO_TOP}/policy/10-epics-ioc_debian13_example"
+    local glob_example="${REPO_TOP}/policy/10-epics-ioc_rocky8_example"
+    local setup_source=""
+    local regex_entries=""
+    local glob_entries=""
+    local example_entries=""
     local eres=""
     local ere_count=0
     local unique_ere=""
@@ -1397,17 +1570,21 @@ function test_ioc_name_source_contract {
     local runner_length=""
     local first_class=""
     local remaining_class=""
-    local expected_ere=""
-    local normalized_expected_ere=""
-    local normalized_unique_ere=""
+    local expected_contract=""
+    local actual_contract=""
+    local ere_shape='^epics-@\[([^]]*)\]\[([^]]*)\]\{0,([0-9]+)\}\\\.service\$$'
+    local runner_shape='^\^\[([^]]*)\]\[([^]]*)\]\*\$$'
 
     print_divider
     _log "INFO" "STEP ${step}: Verify IOC-Name Source Contract"
     print_sub_divider
 
-    eres=$(run_as_invoker grep -oE \
-        'epics-@\[[^]]*\]\[[^]]*\]\{[0-9]+,[0-9]+\}[\\]+\.service[\\]\$' \
-        "${setup_script}" || true)
+    setup_source=$(run_as_invoker cat -- "${setup_script}" || true)
+    regex_entries=$(setup_sudoers_entries "${setup_source}" 1 || true)
+    glob_entries=$(setup_sudoers_entries "${setup_source}" 2 || true)
+
+    eres=$(printf '%s' "${regex_entries}" | grep -oE \
+        'epics-@\[[^]]*\]\[[^]]*\]\{[0-9]+,[0-9]+\}\\\.service\$' || true)
     ere_count=$(printf '%s\n' "${eres}" | grep -c . || true)
     verify_state "6" "${ere_count}" \
         "${SUITE_ID}.S19.sudoers-regex.count-six"
@@ -1428,23 +1605,36 @@ function test_ioc_name_source_contract {
     verify_state "64" "${runner_length}" \
         "${SUITE_ID}.S19.runner-name.max-length-64"
 
-    first_class=$(printf '%s\n' "${runner_regex}" \
-        | sed -n 's/^\^\(\[[^]]*\]\)\(\[[^]]*\]\)\*\$/\1/p')
-    remaining_class=$(printf '%s\n' "${runner_regex}" \
-        | sed -n 's/^\^\(\[[^]]*\]\)\(\[[^]]*\]\)\*\$/\2/p')
+    if [[ "${runner_regex}" =~ ${runner_shape} ]]; then
+        first_class="${BASH_REMATCH[1]}"
+        remaining_class="${BASH_REMATCH[2]}"
+    fi
+    expected_contract="unreadable runner rule"
     if [[ -n "${first_class}" && -n "${remaining_class}" \
           && "${runner_length}" =~ ^[0-9]+$ \
           && ${runner_length} -gt 0 ]]; then
-        printf -v expected_ere 'epics-@%s%s{0,%d}\\\\.service\\$' \
-            "${first_class}" "${remaining_class}" \
+        printf -v expected_contract 'first [%s] remaining [%s] bound %d' \
+            "$(sorted_characters "${first_class}" 1)" \
+            "$(sorted_characters "${remaining_class}" 1)" \
             "$((runner_length - 1))"
     fi
-    # POSIX ERE character-class order is not semantic. Normalize only the
-    # equivalent ASCII letter-range order before comparing every other byte.
-    normalized_expected_ere="${expected_ere//a-zA-Z/A-Za-z}"
-    normalized_unique_ere="${unique_ere//a-zA-Z/A-Za-z}"
-    verify_state "${normalized_expected_ere}" "${normalized_unique_ere}" \
+    actual_contract="unreadable setup entry"
+    if [[ "${unique_ere}" =~ ${ere_shape} ]]; then
+        printf -v actual_contract 'first [%s] remaining [%s] bound %d' \
+            "$(sorted_characters "${BASH_REMATCH[1]}" 0)" \
+            "$(sorted_characters "${BASH_REMATCH[2]}" 0)" \
+            "$((10#${BASH_REMATCH[3]}))"
+    fi
+    verify_state "${expected_contract}" "${actual_contract}" \
         "${SUITE_ID}.S19.runner-sudoers-name-contracts.agree"
+
+    example_entries=$(run_as_invoker grep -v -e '^#' -e '^$' -- "${regex_example}" || true)
+    verify_state "same" "$(first_line_difference "${regex_entries}" "${example_entries}")" \
+        "${SUITE_ID}.S19.sudoers-regex.equals-example"
+
+    example_entries=$(run_as_invoker grep -v -e '^#' -e '^$' -- "${glob_example}" || true)
+    verify_state "same" "$(first_line_difference "${glob_entries}" "${example_entries}")" \
+        "${SUITE_ID}.S19.sudoers-glob.equals-example"
 }
 
 # Extracts one double-quoted global declaration from runner source through the

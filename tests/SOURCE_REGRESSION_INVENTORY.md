@@ -28,7 +28,7 @@ The suite runs through `sudo bash`. Source and Git operations run as the invokin
 | S16 | `test_unit_template_contract` | Shared procServ unit-template rows and required directives | `bin/ioc-runner`, `bin/setup-system-infra.bash` | None |
 | S17 | `test_metadata_injection_contract` | Shared metadata injection targets and runner declaration anchors | `bin/ioc-runner`, `bin/setup-system-infra.bash`, `configure/inject-runner-version.bash` | None |
 | S18 | `test_pipefail_help_probe_contract` | Forbidden helper help-output pipeline form | `bin/ioc-runner` | None |
-| S19 | `test_ioc_name_source_contract` | Runner and regex-form sudoers IOC-name source agreement | `bin/ioc-runner`, `bin/setup-system-infra.bash` | None |
+| S19 | `test_ioc_name_source_contract` | Runner and sudoers IOC-name source agreement; setup entries against the example policies | `bin/ioc-runner`, `bin/setup-system-infra.bash`, `policy/10-epics-ioc_debian13_example`, `policy/10-epics-ioc_rocky8_example` | None |
 | S20 | `test_crash_pattern_source_contract` | Base crash-pattern membership and fatal/ambiguous subset agreement | `bin/ioc-runner` | None |
 | S21 | `test_crash_exclusion_source_contract` | Benign-history exclusion regex and line-filter ordering | `bin/ioc-runner` | None |
 | S22 | `test_setup_path_type_expectations` | File-target types plus SELinux preflight and final-context handling | `bin/setup-system-infra.bash` | Root-owned scratch trees and SELinux filesystem/tool boundaries isolated in a private mount namespace |
@@ -222,7 +222,14 @@ S19 adds four REQUIRED direct-inspection identities accepted by the owner on 202
 | `source-regression.S19.sudoers-regex.count-six` | `REQUIRED` | `direct-inspection` | Setup contains one regex-form IOC unit rule for each of the six permitted systemctl verbs. |
 | `source-regression.S19.sudoers-regex.identical` | `REQUIRED` | `direct-inspection` | All six setup rules use one identical IOC-name expression. |
 | `source-regression.S19.runner-name.max-length-64` | `REQUIRED` | `direct-inspection` | The runner IOC-name source contract retains the maximum length of 64. |
-| `source-regression.S19.runner-sudoers-name-contracts.agree` | `REQUIRED` | `direct-inspection` | After normalizing equivalent ASCII letter-range order, the setup expression exactly matches the runner character classes and derived remaining-character limit. |
+| `source-regression.S19.runner-sudoers-name-contracts.agree` | `REQUIRED` | `direct-inspection` | The two character lists of the regex-form setup entries hold, character by character, the characters of the runner name classes, and the setup length bound is the runner maximum less one. A range in a setup list fails the comparison. |
+
+S19 also holds two REQUIRED direct-inspection identities for the entries of the two policy forms. The check reads the body of each sudoers here-document of setup with its variables resolved to their declared defaults; it does not run setup.
+
+| Check ID | Kind | Test Method | Source Contract |
+| --- | --- | --- | --- |
+| `source-regression.S19.sudoers-regex.equals-example` | `REQUIRED` | `direct-inspection` | The regex-form entries that setup writes equal the entries of `policy/10-epics-ioc_debian13_example`. |
+| `source-regression.S19.sudoers-glob.equals-example` | `REQUIRED` | `direct-inspection` | The glob-form entries that setup writes equal the entries of `policy/10-epics-ioc_rocky8_example`. |
 
 ## S20 - Crash Pattern Source Contract
 

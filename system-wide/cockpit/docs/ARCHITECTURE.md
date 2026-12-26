@@ -94,12 +94,12 @@ Phase 5. Production Rollout
      |
      |-- sudoers (/etc/sudoers.d/10-epics-ioc)
            |
-           |-- systemctl start   epics-@*.service
-           |-- systemctl stop    epics-@*.service
-           |-- systemctl restart epics-@*.service
-           |-- systemctl status  epics-@*.service
-           |-- systemctl enable  epics-@*.service
-           |-- systemctl disable epics-@*.service
+           |-- systemctl start   epics-@<name>.service
+           |-- systemctl stop    epics-@<name>.service
+           |-- systemctl restart epics-@<name>.service
+           |-- systemctl status  epics-@<name>.service
+           |-- systemctl enable  epics-@<name>.service
+           |-- systemctl disable epics-@<name>.service
            |-- systemctl daemon-reload
 
 [ Cockpit login account ]

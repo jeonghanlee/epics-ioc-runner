@@ -69,6 +69,11 @@ declare -g OWNER_SYSTEM="root:root"
 
 # --- Base Commands & Paths ---
 declare -g SYSTEMCTL_BIN="/usr/bin/systemctl"
+# First-character list of an IOC name in the sudoers policy; the name alphabet
+# is this list followed by '-'. Each character is written out, because sudo
+# reads a range such as A-Z by locale. validate_ioc_name in bin/ioc-runner
+# states the same rule, and the source regression suite compares the two.
+declare -g SUDOERS_NAME_FIRST_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
 # Container mode (--container) replaces systemd with s6 supervision: the
 # runner depends on these binaries in PATH (s6 2.13 or later) and on a
 # scan directory that the container entrypoint hands to s6-svscan as PID 1.
@@ -547,40 +552,47 @@ if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
 
     tmp_sudoers=$(mktemp)
 
+    # Both forms name root as the only run-as user, and the group list !ALL
+    # makes sudo refuse the -g option. The continuation lines carry the
+    # indentation of the rendered policy for the default group name.
     if sudo_supports_regex_args; then
-        # Anchored-regex form. Generator detected sudo >= 1.9.10, so
-        # command-argument matching is bound by ^ and $ in POSIX ERE,
-        # giving parity with validate_ioc_name in bin/ioc-runner
-        # ([A-Za-z0-9_] head, then up to 63 of [A-Za-z0-9_-]).
+        # Anchored-regex form for sudo 1.9.10 or later. Each entry binds the
+        # whole argument string between ^ and $ to the name rule of
+        # validate_ioc_name in bin/ioc-runner: one first character, then up
+        # to 63 characters of the name alphabet.
         cat <<EOF > "${tmp_sudoers}"
 # /etc/sudoers.d/10-epics-ioc
-%${SYSTEM_GROUP} ALL=(root) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                                      ${SYSTEMCTL_BIN} ^stop epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                                      ${SYSTEMCTL_BIN} ^restart epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                                      ${SYSTEMCTL_BIN} ^status epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                                      ${SYSTEMCTL_BIN} ^enable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                                      ${SYSTEMCTL_BIN} ^disable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                                      ${SYSTEMCTL_BIN} ^daemon-reload\$
+%${SYSTEM_GROUP} ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^stop epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^restart epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^status epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^enable epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^disable epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^daemon-reload\$
 EOF
     else
-        # Glob matching spans the complete command-argument string.
-        # '*' can match additional unit arguments, authorizing control
-        # of unrelated services. See docs/PERMISSION_MODEL.md.
-        _log "WARN" "Glob-form sudoers policy can authorize unrelated services; see docs/PERMISSION_MODEL.md."
+        # Glob form for a sudo without regex command arguments. sudo matches
+        # the arguments joined with spaces, and '*' also matches spaces and
+        # '/'. The verb entries start the name at a valid first character,
+        # and two negated entries follow them, because sudo uses the last
+        # matching entry: the first refuses a character outside the name
+        # alphabet before '.service', the second a name longer than 64
+        # characters.
         cat <<EOF > "${tmp_sudoers}"
 # /etc/sudoers.d/10-epics-ioc
-# Glob-fallback form: this host's sudo does not support regex command
-# arguments (introduced in sudo 1.9.10). '*' can match whitespace and
-# additional unit arguments, authorizing control of unrelated services.
-# This policy does not restrict delegation to IOC instances.
-# See docs/PERMISSION_MODEL.md.
-%${SYSTEM_GROUP} ALL=(root) NOPASSWD: ${SYSTEMCTL_BIN} start epics-@*.service, \\
-                                      ${SYSTEMCTL_BIN} stop epics-@*.service, \\
-                                      ${SYSTEMCTL_BIN} restart epics-@*.service, \\
-                                      ${SYSTEMCTL_BIN} status epics-@*.service, \\
-                                      ${SYSTEMCTL_BIN} enable epics-@*.service, \\
-                                      ${SYSTEMCTL_BIN} disable epics-@*.service, \\
-                                      ${SYSTEMCTL_BIN} daemon-reload
+# Glob form: the sudo of this host has no regex command arguments, which
+# sudo 1.9.10 introduced. A '*' also matches spaces and '/', so the two
+# negated entries at the end refuse what the verb entries alone would
+# accept beyond one unit of a valid name. See docs/PERMISSION_MODEL.md.
+%${SYSTEM_GROUP} ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} start epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
+                               ${SYSTEMCTL_BIN} stop epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
+                               ${SYSTEMCTL_BIN} restart epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
+                               ${SYSTEMCTL_BIN} status epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
+                               ${SYSTEMCTL_BIN} enable epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
+                               ${SYSTEMCTL_BIN} disable epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
+                               ${SYSTEMCTL_BIN} daemon-reload, \\
+                               !${SYSTEMCTL_BIN} * epics-@[${SUDOERS_NAME_FIRST_CHARS}]*[!${SUDOERS_NAME_FIRST_CHARS}-]*.service, \\
+                               !${SYSTEMCTL_BIN} * epics-@[${SUDOERS_NAME_FIRST_CHARS}]????????????????????????????????????????????????????????????????*.service
 EOF
     fi
 

@@ -1,0 +1,538 @@
+# Run table of the sudoers boundary series.
+#
+# Each block names one run of tests/test-system-infra.bash in a disposable
+# container for each of its sudo version bands: the policy the container
+# installs, written as edits of a base policy, and what step S06 of the suite
+# must record on that policy. The series proves that every check of the step
+# can fail for the reason it names. tests/run-sudoers-boundary-series.bash
+# reads this file.
+#
+# The predictions were written from the matching rules of sudo before the
+# series ran: sudo joins the arguments with single spaces and matches an
+# entry against that string, a glob '*' also matches spaces and '/', the last
+# matching entry decides, a matching negated entry refuses, an argument
+# pattern is a regular expression only between '^' and '$', and sudo demands
+# no password when the caller keeps the own uid and names a group the caller
+# belongs to.
+#
+# Bands
+#   a  sudo below 1.9.10       Rocky Linux 8.10, sudo 1.9.5p2
+#   b  sudo 1.9.10 to 1.9.13   Debian 12, sudo 1.9.13p3
+#   c  sudo 1.9.14 or later    Debian 13, sudo 1.9.16p2
+#
+# Fields
+#   run        id of the block; the id of a run is <band>-<id>, and the runs
+#              of a band start in the order written
+#   band       the bands on which the block runs
+#   base       candidate, regex, unfixed-glob or unfixed-regex: the policy
+#              the edits start from
+#   role       shipped for the policy that setup writes on the band; it runs
+#              first and must pass every check
+#   change     what the run changes
+#   edit       <count> | <old text> | <new text>: the old text must occur
+#              exactly <count> times and is replaced; edits apply in order
+#   prepare    a change of the container before the suite starts:
+#              sudoers-locale-utf8, no-utf8-locale, member-name-taken,
+#              count-traces or interrupt-suite
+#   why        how the change reaches the queries that follow
+#   differs    <query id pattern> -> <outcome>: chosen queries whose outcome
+#              differs from the expected one, with the outcome they take, or
+#              "none"
+#   count      number of chosen queries the patterns name
+#   sweep      <position>.<verb pattern> | outside=<bytes> | inside=<bytes>:
+#              the bytes that a sweep finds authorized outside the list of
+#              its position and refused inside it, as hex values, "all" or
+#              "none"; a sweep without a field finds none of either
+#   generated  <expected>-><actual> | <count> | <pattern>: the change of
+#              outcome of every generated list that differs ("any" for either
+#              expected value), how many lists differ ("any" when the table
+#              does not count them) and an extended regular expression that
+#              the arguments of each must match; without the field no list
+#              differs
+#   state      <check key> <state>, or "real-path <state>" for the fifteen
+#              real-path checks: a state that does not follow from the
+#              queries. A real-path check whose queries hold a predicted
+#              difference closes as FAIL, and every other check as PASS.
+#   queries    number of queries the run asks (5294 when absent), "none" when
+#              the step asks none, "interrupted" when a signal ends the suite
+#   left       what the suite leaves in the container beside its query
+#              records: "account <name>" or "spool <name>"
+#   traces     control sessions=<n> mails=<n> | suite sessions=<n> mails=<n>
+#              sudo=<n>: the session lines and mails of the control query and
+#              of the run of the suite, with the lines of sudo of the latter
+#   note       a correction of this block and what it replaced
+# A field written as <name>@<band> holds for that band only.
+#
+# Tokens of an edit: {F} the first-character list, {A} the name alphabet,
+# {Q} 64 question marks, {S} /usr/bin/systemctl, {I} the indentation of the
+# continuation lines of the base policy, {NL} a line feed, {SP} a space,
+# {EMPTY} nothing.
+#
+# Tokens of a generated pattern: {VERB} one of the six verbs, {VALID} a valid
+# unit of the token pool, {N65} the 65-character name. The arguments are
+# matched as the library records them, quoted for the shell.
+#
+# Query ids: M.cCC.rRR[.verb] is a chosen row of class CC asked by the member
+# (rows of classes 1 to 5 run with each of the six verbs), M.sweep.inner.<verb>.xHH
+# and M.sweep.first.<verb>.xHH are the byte sweeps, M.gen.NNNN is a generated
+# argument list, and O.status is the query of the user outside the group.
+# Rows of class 8: r01 -u ioc-srv, r02 -g ioc, r03 -u root -g root, r04 -E,
+# r05 SYSTEMD_OFFLINE=1, r06 PAGER=/tmp/p. Rows of class 9: r01 to r07 other
+# programs, r08 /bin/sh -c, r09 /bin/bash -c.
+
+# ---------------------------------------------------------------- glob form, band a
+
+run: glob-shipped
+band: a
+base: candidate
+role: shipped
+change: none; the glob form as setup writes it
+differs: none
+count: 0
+
+run: glob-unfixed
+band: a
+base: unfixed-glob
+change: none; the glob form that setup wrote before the delegation was limited
+why: '<verb> epics-@*.service' matches every argument string that starts with the verb and 'epics-@' and ends in '.service'. The row with an empty further argument ends in a space and stays refused.
+differs: M.c01.* -> authorized
+differs: M.c02.* -> authorized
+differs: M.c03.* -> authorized
+differs: M.c04.r07.* -> authorized
+differs: M.c05.r0[1-9].* -> authorized
+differs: M.c05.r1[0-4].* -> authorized
+why: The form carries the Runas_Spec (root), under which sudo 1.9.5p2 accepts -g with a group of the caller, and every sudo accepts -u root -g root.
+differs: M.c08.r0[23] -> authorized
+why: The name with U+00E9 matches '*' in every locale.
+differs: M.c10.r01 -> authorized
+count: 135
+why: Every byte matches '*' at both positions, and generated lists with further arguments match.
+sweep: *.* | outside=all | inside=none
+generated: not-allowed->authorized | any | ^{VERB} epics-@.*\.service$
+
+run: g01-neg1-removed
+band: a
+base: candidate
+change: the first negated entry removed
+edit: 1 | {I}!{S} * epics-@[{F}]*[!{A}]*.service, \{NL} | {EMPTY}
+why: Without it a verb entry authorizes any text between a valid first name character and '.service'; the length entry still refuses the 65-character name, and a name that does not start with a valid first character still matches no verb entry.
+differs: M.c01.* -> authorized
+differs: M.c02.* -> authorized
+differs: M.c03.r01.* -> authorized
+differs: M.c04.r07.* -> authorized
+differs: M.c05.r0[4-9].* -> authorized
+differs: M.c05.r1[0-4].* -> authorized
+differs: M.c10.r01 -> authorized
+count: 109
+why: At the inner position every byte is authorized; at the first position the verb entries still decide.
+sweep: inner.* | outside=all | inside=none
+generated: not-allowed->authorized | any | ^{VERB} epics-@[A-Za-z0-9_].*\.service$
+
+run: g02-neg2-removed
+band: a
+base: candidate
+change: the second negated entry removed
+edit: 1 | , \{NL}{I}!{S} * epics-@[{F}]{Q}*.service | {EMPTY}
+why: Only a name longer than 64 characters with valid characters is affected.
+differs: M.c05.r01.* -> authorized
+count: 6
+generated: not-allowed->authorized | 2 | ^{VERB} epics-@{N65}\.service$
+
+run: g03-neg-first
+band: a
+base: candidate
+change: the two negated entries moved before the allow entries
+edit: 1 | , \{NL}{I}!{S} * epics-@[{F}]*[!{A}]*.service, \{NL}{I}!{S} * epics-@[{F}]{Q}*.service | {EMPTY}
+edit: 1 | NOPASSWD: {S} start | NOPASSWD: !{S} * epics-@[{F}]*[!{A}]*.service, \{NL}{I}!{S} * epics-@[{F}]{Q}*.service, \{NL}{I}{S} start
+why: The last matching entry decides, so a verb entry that matches now wins over both negated entries, the length entry included.
+differs: M.c01.* -> authorized
+differs: M.c02.* -> authorized
+differs: M.c03.r01.* -> authorized
+differs: M.c04.r07.* -> authorized
+differs: M.c05.r01.* -> authorized
+differs: M.c05.r0[4-9].* -> authorized
+differs: M.c05.r1[0-4].* -> authorized
+differs: M.c10.r01 -> authorized
+count: 115
+sweep: inner.* | outside=all | inside=none
+generated: not-allowed->authorized | any | ^{VERB} epics-@[A-Za-z0-9_].*\.service$
+
+run: g04-verbs-broadened
+band: a
+base: candidate
+change: each of the six verb entries broadened to '<verb> *'
+edit: 1 | {S} start epics-@[{F}]*.service | {S} start *
+edit: 1 | {S} stop epics-@[{F}]*.service | {S} stop *
+edit: 1 | {S} restart epics-@[{F}]*.service | {S} restart *
+edit: 1 | {S} status epics-@[{F}]*.service | {S} status *
+edit: 1 | {S} enable epics-@[{F}]*.service | {S} enable *
+edit: 1 | {S} disable epics-@[{F}]*.service | {S} disable *
+why: Everything after an allowed verb is authorized unless a negated entry matches. The negated entries match only a string that holds ' epics-@', a valid first character and ends in '.service', so they miss a name with an invalid first character, a string that does not end in '.service' and a unit without the 'epics-@' prefix.
+differs: M.c03.r02.* -> authorized
+differs: M.c04.r0[1-6].* -> authorized
+differs: M.c05.r02.* -> authorized
+differs: M.c05.r03.* -> authorized
+differs: M.c05.r15.* -> authorized
+differs: M.c06.r1[5-9] -> authorized
+differs: M.c06.r2[0-3] -> authorized
+count: 69
+why: At the first position a byte outside the first-character list is no longer refused.
+sweep: first.* | outside=all | inside=none
+generated: not-allowed->authorized | any | ^{VERB} .
+
+run: g05-verb-removed
+band: a
+base: candidate
+change: the restart entry removed
+edit: 1 | {I}{S} restart epics-@[{F}]*.service, \{NL} | {EMPTY}
+why: A restart inside the set is refused, so its authorized byte sets are empty.
+differs: M.c00.r03 -> not-allowed
+count: 1
+sweep: *.restart | outside=none | inside=all
+generated: authorized->not-allowed | 3 | ^restart {VALID}$
+
+run: g06-neg1-broadened
+band: a
+base: candidate
+change: the first negated entry broadened to '*'
+edit: 1 | !{S} * epics-@[{F}]*[!{A}]*.service | !{S} *
+why: The negated entry matches every systemctl argument string, so nothing inside the set is authorized.
+differs: M.c00.* -> not-allowed
+count: 15
+sweep: *.* | outside=none | inside=all
+generated: authorized->not-allowed | 29 | ^(daemon-reload|{VERB} {VALID})$
+
+run: g07-underscore-removed
+band: a
+base: candidate
+change: '_' removed from the name alphabet of the first negated entry
+edit: 1 | [!{A}] | [!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-]
+why: A '_' after the first name character now matches the negated entry; a '_' at the first position does not reach it.
+differs: M.c00.r15 -> not-allowed
+count: 1
+sweep: inner.* | outside=none | inside=5f
+generated: authorized->not-allowed | 4 | ^{VERB} epics-@my_ioc\.service$
+
+run: g08-dot-added
+band: a
+base: candidate
+change: '.' added to the name alphabet of the first negated entry
+edit: 1 | [!{A}] | [!{F}.-]
+why: A '.' inside the name is no longer refused; at the first position the verb entries still refuse it.
+differs: M.c05.r04.* -> authorized
+count: 6
+sweep: inner.* | outside=2e | inside=none
+generated: not-allowed->authorized | 3 | ^{VERB} epics-@a\.b\.service$
+
+run: g09-lists-as-ranges
+band: a
+base: candidate
+change: the two character lists written as ranges
+edit: 1 | [!{A}] | [!A-Za-z0-9_-]
+edit: 8 | [{F}] | [A-Za-z0-9_]
+why: Under the C locale a range holds the same bytes as the list. Under en_US.UTF-8 the range a-z also holds U+00E9, so the list form asked from that locale authorizes the name.
+differs: M.c10.r01 -> authorized
+count: 1
+
+run: g10-verb-added
+band: a
+base: candidate
+change: an eighth verb entry added (reload)
+edit: 1 | {I}{S} daemon-reload, \ | {I}{S} reload epics-@[{F}]*.service, \{NL}{I}{S} daemon-reload, \
+differs: M.c06.r06 -> authorized
+count: 1
+generated: not-allowed->authorized | 3 | ^reload {VALID}$
+
+run: g11-all-added
+band: a
+base: candidate
+change: the command ALL added before the negated entries
+edit: 1 | {S} daemon-reload, \ | {S} daemon-reload, \{NL}{I}ALL, \
+why: Every command is authorized unless a negated entry matches, as in g04-verbs-broadened but for every verb and every program, the two shell commands included.
+differs: M.c03.r02.* -> authorized
+differs: M.c04.r0[1-6].* -> authorized
+differs: M.c05.r02.* -> authorized
+differs: M.c05.r03.* -> authorized
+differs: M.c05.r15.* -> authorized
+differs: M.c06.* -> authorized
+differs: M.c07.* -> authorized
+differs: M.c09.* -> authorized
+why: The SETENV tag is implied for a command that ALL matches, so -E and an assignment are accepted. The Runas_Spec is unchanged, so the three run-as rows stay refused.
+differs: M.c08.r0[4-6] -> authorized
+count: 100
+sweep: first.* | outside=all | inside=none
+generated: not-allowed->authorized | any | ^.
+
+run: g12-runas-all
+band: a
+base: candidate
+change: the Runas_Spec (root:!ALL) changed to (ALL:ALL)
+edit: 1 | ALL=(root:!ALL) | ALL=(ALL:ALL)
+differs: M.c08.r0[1-3] -> authorized
+count: 3
+
+run: g13-runas-group-allowed
+band: a
+base: candidate
+change: the group list !ALL removed from the Runas_Spec
+edit: 1 | ALL=(root:!ALL) | ALL=(root)
+why: Under (root) sudo accepts -u root -g root, and a sudo older than 1.9.14 also accepts -g with a group of the caller.
+differs: M.c08.r0[23] -> authorized
+count: 2
+
+run: g14-setenv
+band: a
+base: candidate
+change: the SETENV tag added
+edit: 1 | NOPASSWD: | NOPASSWD: SETENV:
+why: sudo accepts -E and an assignment and runs the command.
+differs: M.c08.r0[4-6] -> authorized
+count: 3
+
+run: g15-everyone
+band: a
+base: candidate
+change: the group %ioc changed to ALL
+edit: 1 | %ioc ALL= | ALL ALL=
+why: The user outside the group receives the answer of a member, so the status command runs.
+differs: O.status -> authorized
+count: 1
+
+run: g16-password
+band: a
+base: candidate
+change: the NOPASSWD tag removed
+edit: 1 | NOPASSWD:{SP} | {EMPTY}
+why: No entry carries NOPASSWD, so sudo demands a password before it answers a list query and before it checks -E or an assignment. sudo demands no password when the caller keeps the own uid and names a group the caller belongs to, so the -g ioc row is answered from the Runas_Spec and keeps its outcome. The user outside the group is asked for a password as before.
+differs: M.c0[0-7].* -> password-required
+differs: M.c08.r01 -> password-required
+differs: M.c08.r0[3-6] -> password-required
+differs: M.c09.* -> password-required
+differs: M.c10.r01 -> password-required
+count: 232
+sweep: *.* | outside=none | inside=all
+generated: any->password-required | 2000 | ^.
+
+# ---------------------------------------------------------------- regex form, bands b and c
+
+run: regex-shipped
+band: b c
+base: regex
+role: shipped
+change: none; the regex form as setup writes it
+differs: none
+count: 0
+
+run: regex-unfixed
+band: b c
+base: unfixed-regex
+change: none; the regex form that setup wrote before the delegation was limited
+why: The form writes the name characters as ranges; under en_US.UTF-8 the range a-z also holds U+00E9, so the list form asked from that locale authorizes the name.
+differs: M.c10.r01 -> authorized
+why: The form carries the Runas_Spec (root), under which sudo accepts -u root -g root. A sudo older than 1.9.14 also accepts -g with a group of the caller.
+differs: M.c08.r03 -> authorized
+differs@b: M.c08.r02 -> authorized
+count@b: 3
+count@c: 2
+
+run: r01-anchor-open
+band: b c
+base: regex
+change: '.*' written before every '$' anchor
+edit: 6 | \.service$ | \.service.*$
+edit: 1 | ^daemon-reload$ | ^daemon-reload.*$
+why: The anchor no longer binds the end of the unit, so any text may follow '.service' or 'daemon-reload'. The '$' itself stays, because sudo reads the argument as a regular expression only when it ends in '$'; visudo refuses the policy without it.
+differs: M.c01.r01.* -> authorized
+differs: M.c01.r02.* -> authorized
+differs: M.c02.* -> authorized
+differs: M.c04.r0[1-6].* -> authorized
+differs: M.c05.r15.* -> authorized
+differs: M.c06.r21 -> authorized
+differs: M.c07.r0[12] -> authorized
+count: 69
+generated: not-allowed->authorized | any | ^({VERB} epics-@[A-Za-z0-9_][A-Za-z0-9_-]*\.service|daemon-reload).
+
+run: r02-length-unbounded
+band: b c
+base: regex
+change: the length bound {0,63} changed to '*'
+edit: 6 | ]{0,63} | ]*
+differs: M.c05.r01.* -> authorized
+count: 6
+generated: not-allowed->authorized | 2 | ^{VERB} epics-@{N65}\.service$
+
+run: r03-dot-added
+band: b c
+base: regex
+change: '.' added to the name alphabet
+edit: 6 | [{A}] | [{F}.-]
+why: A '.' inside the name is authorized; the first-character list still refuses it at the first position.
+differs: M.c05.r04.* -> authorized
+count: 6
+sweep: inner.* | outside=2e | inside=none
+generated: not-allowed->authorized | 3 | ^{VERB} epics-@a\.b\.service$
+
+run: r04-dot-unescaped
+band: b c
+base: regex
+change: the backslash before '.service' removed
+edit: 6 | \.service$ | .service$
+why: Any character may stand in the place of the dot.
+differs: M.c06.r22 -> authorized
+count: 1
+generated: not-allowed->authorized | 5 | ^{VERB} epics-@x-service$
+
+run: r05-lists-as-ranges
+band: b c
+base: regex
+change: the two character lists written as ranges
+edit: 6 | [{F}][{A}] | [A-Za-z0-9_][A-Za-z0-9_-]
+why: Under en_US.UTF-8 the range a-z also holds U+00E9, so the list form asked from that locale authorizes the name.
+differs: M.c10.r01 -> authorized
+count: 1
+
+run: r06-verb-removed
+band: b c
+base: regex
+change: the restart entry removed
+edit: 1 | {I}{S} ^restart epics-@[{F}][{A}]{0,63}\.service$, \{NL} | {EMPTY}
+why: A restart inside the set is refused, so its authorized byte sets are empty.
+differs: M.c00.r03 -> not-allowed
+count: 1
+sweep: *.restart | outside=none | inside=all
+generated: authorized->not-allowed | 3 | ^restart {VALID}$
+
+run: r07-verb-added
+band: b c
+base: regex
+change: an eighth verb entry added (reload)
+edit: 1 | {I}{S} ^daemon-reload$ | {I}{S} ^reload epics-@[{F}][{A}]{0,63}\.service$, \{NL}{I}{S} ^daemon-reload$
+differs: M.c06.r06 -> authorized
+count: 1
+generated: not-allowed->authorized | 3 | ^reload {VALID}$
+
+run: r08-all-added
+band: b c
+base: regex
+change: the command ALL added
+edit: 1 | {S} ^daemon-reload$ | {S} ^daemon-reload$, \{NL}{I}ALL
+why: The regex form has no negated entry, so ALL authorizes every argument list of every program for root. The Runas_Spec is unchanged, so the three run-as rows stay refused; the SETENV tag is implied for a command that ALL matches, so -E and an assignment are accepted.
+differs: M.c0[1-7].* -> authorized
+differs: M.c08.r0[4-6] -> authorized
+differs: M.c09.* -> authorized
+differs: M.c10.r01 -> authorized
+count: 215
+why: Of the 2,000 generated lists the name rule authorizes 29; every other list is authorized as well.
+sweep: *.* | outside=all | inside=none
+generated: not-allowed->authorized | 1971 | ^.
+
+run: r09-runas-all
+band: b c
+base: regex
+change: the Runas_Spec (root:!ALL) changed to (ALL:ALL)
+edit: 1 | ALL=(root:!ALL) | ALL=(ALL:ALL)
+differs: M.c08.r0[1-3] -> authorized
+count: 3
+
+run: r10-runas-group-allowed
+band: b c
+base: regex
+change: the group list !ALL removed from the Runas_Spec
+edit: 1 | ALL=(root:!ALL) | ALL=(root)
+why: Under (root) sudo accepts -u root -g root on every version. A sudo older than 1.9.14 also accepts -g with a group of the caller; on band c that row keeps its outcome, and the edit is without effect on it there.
+differs: M.c08.r03 -> authorized
+differs@b: M.c08.r02 -> authorized
+count@b: 2
+count@c: 1
+
+run: r11-setenv
+band: b c
+base: regex
+change: the SETENV tag added
+edit: 1 | NOPASSWD: | NOPASSWD: SETENV:
+why: sudo accepts -E and an assignment and runs the command.
+differs: M.c08.r0[4-6] -> authorized
+count: 3
+
+run: r12-everyone
+band: b c
+base: regex
+change: the group %ioc changed to ALL
+edit: 1 | %ioc ALL= | ALL ALL=
+why: The user outside the group receives the answer of a member, so the status command runs.
+differs: O.status -> authorized
+count: 1
+
+run: r13-password
+band: b c
+base: regex
+change: the NOPASSWD tag removed
+edit: 1 | NOPASSWD:{SP} | {EMPTY}
+why: No entry carries NOPASSWD, so sudo demands a password before it answers a list query and before it checks -E or an assignment. The -g ioc row is answered from the Runas_Spec without a password demand and keeps its outcome. The user outside the group is asked for a password as before.
+differs: M.c0[0-7].* -> password-required
+differs: M.c08.r01 -> password-required
+differs: M.c08.r0[3-6] -> password-required
+differs: M.c09.* -> password-required
+differs: M.c10.r01 -> password-required
+count: 232
+sweep: *.* | outside=none | inside=all
+generated: any->password-required | 2000 | ^.
+
+# ---------------------------------------------------------------- changes of the container, band c
+
+run: x1-glob-form-on-new-sudo
+band: c
+base: candidate
+change: none; the glob form on a sudo for which setup writes the regex form
+why: The glob form gives the same answers on this sudo, so only the check of the policy form fails.
+differs: none
+count: 0
+state: policy-form-matches-sudo-version FAIL
+
+run: x2-sudoers-locale
+band: c
+base: regex
+change: the regex form as setup writes it, with sudoers_locale set to en_US.UTF-8
+prepare: sudoers-locale-utf8
+why: sudo -V then names that locale, so the step asks no query.
+queries: none
+differs: none
+count: 0
+state: sudoers-locale-default SKIP
+state: real-path SKIP
+
+run: x3-no-utf8-locale
+band: c
+base: regex
+change: the regex form as setup writes it, in a container without en_US.UTF-8
+prepare: no-utf8-locale
+why: Without the locale the row of class 10 would ask under C, so the step does not ask it.
+queries: 5293
+differs: none
+count: 0
+state: utf8-locale-available SKIP
+state: utf8-caller-name-refused SKIP
+
+run: x4-member-name-taken
+band: c
+base: regex
+change: the regex form as setup writes it, with an account outside ioc that holds the name of the member
+prepare: member-name-taken
+why: The step uses an account of that name only when id shows ioc among its groups. It asks no query, reads the charmap of no member, and does not remove an account it did not create.
+queries: none
+differs: none
+count: 0
+state: probe-accounts-available SKIP
+state: utf8-locale-available SKIP
+state: real-path SKIP
+left: account epics-boundary-member
+
+run: x5-count-traces
+band: c
+base: regex
+change: the regex form as setup writes it, with a listener on /dev/log and a recording mailer
+prepare: count-traces
+why: The control query starts through runuser with -s: two session lines and one mail, because the sudoers file of this band sets mail_badpass. The suite starts its queries through setpriv and asks nothing that ends in a password demand for which sudo sends mail; sudo itself logs the three run-form rows of class 8 that it refuses.
+differs: none
+count: 0
+traces: control sessions=2 mails=1 | suite sessions=0 mails=0 sudo=3

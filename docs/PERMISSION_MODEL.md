@@ -109,8 +109,17 @@ based on the local sudo version (decided by
   same IOC names as `validate_ioc_name` in `bin/ioc-runner`, and
   `daemon-reload`. [INSTALL.md](INSTALL.md) shows the exact policy text.
 
-- sudo < 1.9.10: glob fallback (`epics-@*.service`), broader than
-  the runner IOC-name model. See the residual-risk subsection below.
+- sudo < 1.9.10: a glob entry per verb and `daemon-reload`, followed by two
+  negated entries. `policy/10-epics-ioc_rocky8_example` in the source tree
+  holds the same entries.
+
+Both forms authorize the same commands: one of `start`, `stop`, `restart`,
+`status`, `enable`, or `disable` followed by exactly one
+`epics-@<name>.service`, or `daemon-reload` alone. Both forms name root as
+the only run-as user with `(root:!ALL)`; the group list `!ALL` makes sudo
+refuse the `-g` option. The
+[delegation boundary](#delegation-boundary-of-the-two-policy-forms) section
+describes how each form reaches that set and where the set ends.
 
 Effective scope:
 
@@ -140,27 +149,54 @@ boundary is directory containment (the [setup-managed configuration
 directory](#setup-managed-paths) in system mode; the user's home in local
 mode), not a per-file mode check. Do not store secrets in a `.conf`. In System and Local modes, every key is exported into the procServ process environment and inherited by the IOC process (see [IOC configuration metadata](FAQ.md#can-ioc-configuration-files-include-metadata)).
 
-### Residual risk on sudo < 1.9.10 hosts
+### Delegation boundary of the two policy forms
 
-The glob fallback (`epics-@*.service`) matches the complete command-argument
-string. Its `*` can span whitespace and additional unit arguments, so the
-policy can authorize operations on unrelated services.
+Sudo joins the command arguments with single spaces and matches each policy
+entry against that string. The two forms bound the string in different ways.
 
-For example, the arguments `start epics-@myioc.service sshd.service`
-match the glob policy. systemctl treats them as two unit names, not as one
-malformed IOC name. Unit-name escaping and a root-owned IOC template do not
-prevent this authorization.
+The regex form anchors each verb entry between `^` and `$`. The string must
+be one verb and one `epics-@<name>.service`.
 
-The runner validates one IOC name per invocation, but an operator can invoke
-systemctl directly through sudo. The operator group therefore has broader
-privileges under this fallback than the runner's command interface exposes.
-Sites requiring delegation restricted to IOC instances must use the anchored
-regex policy or a separately validated site policy that restricts each unit
-argument.
+The glob form cannot anchor. A `*` in a sudo glob also matches spaces and
+`/`, so a verb entry alone accepts further arguments after the unit. The
+form therefore has three parts:
 
-`setup-system-infra.bash` emits a `WARN` line at generation time when the
-glob form is selected. The warning and generated policy comments identify
-the authorization of unrelated services.
+- Each verb entry starts the name at a character of the first-character
+  list. An empty name, and a name that starts with another character such as
+  `-`, match no entry.
+- The first negated entry refuses a string in which a character outside the
+  name alphabet stands between the first name character and `.service`. A
+  space, `/`, `.`, and the glob characters `*`, `?`, and `[` are outside the
+  name alphabet, so the entry refuses a second unit, an option, and a unit
+  file path.
+- The second negated entry refuses a name longer than 64 characters.
+
+Sudo uses the last matching entry, so the negated entries follow the verb
+entries.
+
+Both forms write the name characters one at a time: the first-character list
+is the letters, the digits, and `_`, and the name alphabet adds `-`. Sudo
+reads a range such as `A-Z` by locale, and under a UTF-8 locale such as
+`en_US.UTF-8` a range also holds letters such as `é`.
+
+The boundary has these limits:
+
+- Sudo cannot tell one argument from two. The single argument
+  `start epics-@myioc.service` matches the `start` entry of either form.
+  systemctl reads that argument as its verb, refuses it as unknown, and acts
+  on no unit.
+- A sudo rule that the host reads after this policy decides first, and this
+  policy does not limit a broader grant in such a rule. The
+  [installation reference](INSTALL.md#restricted-sudoers-configuration)
+  states the required rule order.
+- For an operator who also holds a broader grant from a rule that the host
+  reads before this policy, the forms differ. The negated entries of the glob
+  form refuse a matching `systemctl` command line, such as two IOC units in
+  one command, even with a password. The regex form has no negated entry, so
+  the broader grant decides.
+
+Step `S06` of `tests/test-system-infra.bash` asks sudo about this boundary on
+the installed policy of either form.
 
 ### Container-mode paths
 

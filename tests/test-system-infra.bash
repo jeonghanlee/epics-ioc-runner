@@ -23,14 +23,14 @@ declare -g REPORT_READY=0
 declare -g SUDOERS_EXISTS=0
 declare -g LOGROTATE_EXISTS=0
 declare -g -a SYSTEM_INFRA_CHECK_IDS=()
+# Keeps the query records of the delegation-boundary step when set to 1; they
+# are also kept when a check of that step does not pass.
+declare -g KEEP_WORKSPACE="${KEEP_WORKSPACE:-0}"
 
 # shellcheck source=lib/test-reporting.bash
 source "$(dirname "${BASH_SOURCE[0]}")/lib/test-reporting.bash"
-
-# Set by the regex-deny probe when it creates an ephemeral ioc-group
-# member; cleared after the normal cleanup path. A pre-existing account
-# with the same name is reused without deletion, so this stays empty.
-declare -g C57_CREATED_USER=""
+# shellcheck source=lib/test-sudoers-boundary.bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/test-sudoers-boundary.bash"
 
 declare -g SYSTEM_USER="ioc-srv"
 declare -g SYSTEM_GROUP="ioc"
@@ -61,9 +61,8 @@ function _handle_exit {
     if (( REPORT_CATALOG_ONLY_COMPLETED )); then
         exit "${REPORT_FINAL_STATUS}"
     fi
-    if [[ -n "${C57_CREATED_USER:-}" ]]; then
-        userdel "${C57_CREATED_USER}" 2>/dev/null || true
-        C57_CREATED_USER=""
+    if ! boundary_exit_cleanup; then
+        final_status=1
     fi
     if (( REPORT_READY )); then
         report_finalize "${exit_code}" || final_status=1
@@ -133,7 +132,7 @@ function register_reporting_catalog {
     report_register_step S03 "Verify sudoers policy syntax"
     report_register_step S04 "Verify logrotate policy"
     report_register_step S05 "Verify sudoers include directive ordering"
-    report_register_step S06 "Verify anchored sudoers authorization"
+    report_register_step S06 "Verify sudoers delegation boundary"
     report_register_step S07 "Verify SELinux policy contexts"
 
     register_catalog_check "${SUITE_ID}.P00.root-required" P00 REQUIRED direct-inspection "Effective user is root."
@@ -168,10 +167,25 @@ function register_reporting_catalog {
     register_catalog_check "${SUITE_ID}.S04.nodateext-pinned" S04 BEHAVIOR direct-inspection "Policy contains nodateext."
     register_catalog_check "${SUITE_ID}.S05.include-directive-exists" S05 REQUIRED direct-inspection "Main sudoers policy contains the sudoers.d include directive."
     register_catalog_check "${SUITE_ID}.S05.include-directive-final" S05 BEHAVIOR direct-inspection "No active rule follows the include directive."
-    register_catalog_check "${SUITE_ID}.S06.regex-policy-applicable" S06 APPLICABILITY direct-inspection "Deployed sudoers policy uses anchored regex commands."
-    register_catalog_check "${SUITE_ID}.S06.probe-user-available" S06 PREREQUISITE direct-inspection "A safe ioc-group probe user is available."
-    register_catalog_check "${SUITE_ID}.S06.bad-name-denied" S06 BEHAVIOR real-path "Anchored policy denies an out-of-model service name."
-    register_catalog_check "${SUITE_ID}.S06.good-name-allowed" S06 BEHAVIOR real-path "Anchored policy allows a valid service name."
+    register_catalog_check "${SUITE_ID}.S06.policy-form-matches-sudo-version" S06 BEHAVIOR direct-inspection "Installed sudoers policy has the form that setup writes for the installed sudo version."
+    register_catalog_check "${SUITE_ID}.S06.probe-accounts-available" S06 PREREQUISITE direct-inspection "A member of ioc and a user outside it are available as probe accounts."
+    register_catalog_check "${SUITE_ID}.S06.sudoers-locale-default" S06 PREREQUISITE direct-inspection "sudo parses sudoers under the locale C."
+    register_catalog_check "${SUITE_ID}.S06.utf8-locale-available" S06 PREREQUISITE direct-inspection "The locale en_US.UTF-8 is effective for the member."
+    register_catalog_check "${SUITE_ID}.S06.inside-set-authorized" S06 BEHAVIOR real-path "sudo authorizes the delegated commands for a member of ioc."
+    register_catalog_check "${SUITE_ID}.S06.extra-unit-refused" S06 BEHAVIOR real-path "sudo refuses a further unit after the IOC unit."
+    register_catalog_check "${SUITE_ID}.S06.unit-file-path-refused" S06 BEHAVIOR real-path "sudo refuses a unit file path as a further argument."
+    register_catalog_check "${SUITE_ID}.S06.slash-in-unit-refused" S06 BEHAVIOR real-path "sudo refuses a slash inside the unit argument."
+    register_catalog_check "${SUITE_ID}.S06.option-after-unit-refused" S06 BEHAVIOR real-path "sudo refuses an option after the unit."
+    register_catalog_check "${SUITE_ID}.S06.name-outside-rule-refused" S06 BEHAVIOR real-path "sudo refuses a unit name outside the IOC name rule."
+    register_catalog_check "${SUITE_ID}.S06.other-verb-or-unit-refused" S06 BEHAVIOR real-path "sudo refuses another verb and another unit."
+    register_catalog_check "${SUITE_ID}.S06.word-order-refused" S06 BEHAVIOR real-path "sudo refuses the delegated words in another order."
+    register_catalog_check "${SUITE_ID}.S06.runas-and-environment-refused" S06 BEHAVIOR real-path "sudo refuses another run-as user, a run-as group and an environment setting."
+    register_catalog_check "${SUITE_ID}.S06.other-program-refused" S06 BEHAVIOR real-path "sudo refuses another program and systemctl under another path."
+    register_catalog_check "${SUITE_ID}.S06.utf8-caller-name-refused" S06 BEHAVIOR real-path "sudo refuses a non-ASCII unit name from a caller under a UTF-8 locale."
+    register_catalog_check "${SUITE_ID}.S06.inner-bytes-equal-name-alphabet" S06 BEHAVIOR real-path "The bytes that sudo authorizes inside a unit name equal the name alphabet."
+    register_catalog_check "${SUITE_ID}.S06.first-bytes-equal-first-character-list" S06 BEHAVIOR real-path "The bytes that sudo authorizes at the start of a unit name equal the first-character list."
+    register_catalog_check "${SUITE_ID}.S06.generated-lists-agree" S06 BEHAVIOR real-path "sudo answers generated argument lists as the name rule computes."
+    register_catalog_check "${SUITE_ID}.S06.outsider-password-demanded" S06 BEHAVIOR real-path "sudo demands a password from a user outside ioc."
     register_catalog_check "${SUITE_ID}.S07.selinux-active" S07 APPLICABILITY direct-inspection "SELinux is active on the installed host."
     register_catalog_check "${SUITE_ID}.S07.matchpathcon-available" S07 PREREQUISITE direct-inspection "/usr/sbin/matchpathcon is executable when SELinux is active."
     register_catalog_check "${SUITE_ID}.S07.sudoers-policy-context-valid" S07 BEHAVIOR real-path "The sudoers policy context matches active SELinux policy."
@@ -283,8 +297,12 @@ function test_infrastructure_files {
         "${SUITE_ID}.S02.installed-runner"
     verify_perm "${BASH_COMPLETION_DEST}" "${OWNER_SYSTEM}" "${PERM_BASH_COMPLETION}" \
         "${SUITE_ID}.S02.bash-completion"
-    [[ -f "${SUDOERS_FILE}" ]] && SUDOERS_EXISTS=1
-    [[ -f "${LOGROTATE_FILE}" ]] && LOGROTATE_EXISTS=1
+    if [[ -f "${SUDOERS_FILE}" ]]; then
+        SUDOERS_EXISTS=1
+    fi
+    if [[ -f "${LOGROTATE_FILE}" ]]; then
+        LOGROTATE_EXISTS=1
+    fi
 }
 
 function test_sudoers_syntax {
@@ -400,88 +418,6 @@ function test_sudoers_includedir_order {
     verify_state "true" "${ordering_ok}" "${SUITE_ID}.S05.include-directive-final"
 }
 
-function test_sudoers_regex_denies_bad_name {
-    local step="$1"
-    print_divider
-    _log "INFO" "STEP ${step}: Verify Sudoers Anchored Regex Denies Out-of-Model Names"
-    print_sub_divider
-
-    if [[ ! -f "${SUDOERS_FILE}" ]]; then
-        report_record "${SUITE_ID}.S06.regex-policy-applicable" SKIP \
-            "requires ${SUITE_ID}.S02.sudoers-policy.exists"
-        report_record "${SUITE_ID}.S06.probe-user-available" SKIP \
-            "requires ${SUITE_ID}.S02.sudoers-policy.exists"
-        report_record "${SUITE_ID}.S06.bad-name-denied" SKIP \
-            "requires ${SUITE_ID}.S02.sudoers-policy.exists"
-        report_record "${SUITE_ID}.S06.good-name-allowed" SKIP \
-            "requires ${SUITE_ID}.S02.sudoers-policy.exists"
-        return
-    fi
-
-    # The anchored-regex emission begins each verb with '^'. Hosts whose
-    # installed sudo is < 1.9.10 (or whose policy hasn't been refreshed
-    # since the OS-agnostic generator landed) use fnmatch globs by
-    # design; the deny semantic the probe checks does not apply there.
-    # See docs/PERMISSION_MODEL.md residual-risk subsection.
-    if ! grep -qE '\^(start|stop|restart|status|enable|disable) epics-@' "${SUDOERS_FILE}"; then
-        _log "INFO" "SKIP: deployed sudoers uses glob fallback; regex-deny probe does not apply."
-        report_record "${SUITE_ID}.S06.regex-policy-applicable" NA \
-            "deployed sudoers policy uses glob commands"
-        report_record "${SUITE_ID}.S06.probe-user-available" NA \
-            "requires ${SUITE_ID}.S06.regex-policy-applicable"
-        report_record "${SUITE_ID}.S06.bad-name-denied" NA \
-            "requires ${SUITE_ID}.S06.regex-policy-applicable"
-        report_record "${SUITE_ID}.S06.good-name-allowed" NA \
-            "requires ${SUITE_ID}.S06.regex-policy-applicable"
-        return
-    fi
-    report_record "${SUITE_ID}.S06.regex-policy-applicable" PASS
-
-    local test_user="epics-c57-iocmember"
-
-    if id -u "${test_user}" >/dev/null 2>&1; then
-        _log "INFO" "Pre-existing user '${test_user}' detected; reusing without cleanup on exit."
-    else
-        if ! useradd -M -N -G "${SYSTEM_GROUP}" "${test_user}" >/dev/null 2>&1; then
-            report_record "${SUITE_ID}.S06.probe-user-available" SKIP \
-                "cannot create ephemeral ioc-group probe user"
-            report_record "${SUITE_ID}.S06.bad-name-denied" SKIP \
-                "requires ${SUITE_ID}.S06.probe-user-available"
-            report_record "${SUITE_ID}.S06.good-name-allowed" SKIP \
-                "requires ${SUITE_ID}.S06.probe-user-available"
-            return
-        fi
-        C57_CREATED_USER="${test_user}"
-    fi
-    report_record "${SUITE_ID}.S06.probe-user-available" PASS
-
-    # Resolve the systemctl path from the deployed policy so the probe
-    # argv matches the policy line verbatim (Debian uses /usr/bin,
-    # Rocky often uses /bin via usrmerge).
-    local systemctl_bin
-    systemctl_bin=$(grep -oE '/[^[:space:],]*systemctl' "${SUDOERS_FILE}" | head -1)
-    if [[ -z "${systemctl_bin}" ]]; then
-        systemctl_bin="/usr/bin/systemctl"
-    fi
-
-    local bad_deny="false"
-    if ! runuser -u "${test_user}" -- sudo -n -l "${systemctl_bin}" start 'epics-@bad name.service' >/dev/null 2>&1; then
-        bad_deny="true"
-    fi
-    verify_state "true" "${bad_deny}" "${SUITE_ID}.S06.bad-name-denied"
-
-    local good_allow="false"
-    if runuser -u "${test_user}" -- sudo -n -l "${systemctl_bin}" start 'epics-@goodname.service' >/dev/null 2>&1; then
-        good_allow="true"
-    fi
-    verify_state "true" "${good_allow}" "${SUITE_ID}.S06.good-name-allowed"
-
-    if [[ -n "${C57_CREATED_USER:-}" ]]; then
-        userdel "${C57_CREATED_USER}" 2>/dev/null || true
-        C57_CREATED_USER=""
-    fi
-}
-
 function test_selinux_contexts {
     local step="$1"
     local selinux_enforce=""
@@ -549,7 +485,7 @@ function run_all_tests {
         "test_sudoers_syntax"
         "test_logrotate_syntax"
         "test_sudoers_includedir_order"
-        "test_sudoers_regex_denies_bad_name"
+        "test_sudoers_boundary"
         "test_selinux_contexts"
     )
     local step=1

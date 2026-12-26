@@ -257,10 +257,10 @@ expect_reject duplicate-step "${SELF_TEST_WORKSPACE}/duplicate-step.records" 0 "
 sed '0,/^STEP /{/^STEP /d;}' "${baseline}" > "${SELF_TEST_WORKSPACE}/missing-step.records"
 expect_reject missing-step "${SELF_TEST_WORKSPACE}/missing-step.records" 0 "record count mismatch"
 
-sed '0,/ pass=5 /s// pass=4 /' "${baseline}" > "${SELF_TEST_WORKSPACE}/step-vector.records"
+sed '0,/ pass=7 /s// pass=6 /' "${baseline}" > "${SELF_TEST_WORKSPACE}/step-vector.records"
 expect_reject step-vector "${SELF_TEST_WORKSPACE}/step-vector.records" 0 "STEP vector mismatch"
 
-sed 's/ total=40 pass=40 / total=39 pass=40 /' "${baseline}" \
+sed 's/ total=55 pass=55 / total=54 pass=55 /' "${baseline}" \
     > "${SELF_TEST_WORKSPACE}/suite-vector.records"
 expect_reject suite-vector "${SELF_TEST_WORKSPACE}/suite-vector.records" 0 "SUITE vector does not reconcile"
 
@@ -268,8 +268,8 @@ sed '1s/reason_b64=-$/reason_b64=_/' "${baseline}" > "${SELF_TEST_WORKSPACE}/pas
 expect_reject pass-reason "${SELF_TEST_WORKSPACE}/pass-reason.records" 0 "PASS reason must be '-'"
 
 sed -e '1s/state=PASS reason_b64=-$/state=FAIL reason_b64=YQo/' \
-    -e '0,/ step=P00 pass=5 fail=0 /s// step=P00 pass=4 fail=1 /' \
-    -e '/^SUITE /s/ total=40 pass=40 fail=0 / total=40 pass=39 fail=1 /' \
+    -e '0,/ step=P00 pass=7 fail=0 /s// step=P00 pass=6 fail=1 /' \
+    -e '/^SUITE /s/ total=55 pass=55 fail=0 / total=55 pass=54 fail=1 /' \
     -e '/^SUITE /s/ state=PASS$/ state=FAIL/' "${baseline}" \
     > "${SELF_TEST_WORKSPACE}/trailing-newline-reason.records"
 expect_reject trailing-newline-reason \

@@ -17,7 +17,7 @@ through SSSD/LDAP. If a password is requested, ask the site administrator to
 check the effective sudo policy and rule order. A site `sudoRole` for EPICS
 commands must take precedence over a broad password-required grant.
 See [sudoers deployment](INSTALL.md#restricted-sudoers-configuration) and the
-[older-sudo glob risk](PERMISSION_MODEL.md#residual-risk-on-sudo--1910-hosts).
+[two policy forms](PERMISSION_MODEL.md#delegation-boundary-of-the-two-policy-forms).
 
 ### Can IOC configuration files include metadata?
 

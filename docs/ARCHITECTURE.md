@@ -45,9 +45,10 @@ modes, and configurable identities.
 
 System mode delegates privileged operations through
 `/etc/sudoers.d/10-epics-ioc`, using the fixed `/usr/bin/systemctl` path.
-Sudo 1.9.10 or later supports an anchored argument regex for IOC instances.
-Older sudo uses a glob that can authorize unrelated services; see the
-[glob-policy risk](PERMISSION_MODEL.md#residual-risk-on-sudo--1910-hosts).
+Sudo 1.9.10 or later receives an anchored argument regex for IOC instances.
+Older sudo receives glob entries with two negated entries that give the same
+boundary; see the
+[two policy forms](PERMISSION_MODEL.md#delegation-boundary-of-the-two-policy-forms).
 The [installation reference](INSTALL.md#restricted-sudoers-configuration)
 contains the policy text.
 

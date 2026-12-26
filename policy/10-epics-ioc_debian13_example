@@ -1,19 +1,24 @@
 # /etc/sudoers.d/10-epics-ioc
 #
-# Example for hosts shipping sudo >= 1.9.10 (regex command-argument
-# matching). Debian 13's stock sudo (1.9.16p2) is one such host; the
-# OS name in the filename is a navigational hint, the actual branch
-# key is the local sudo version. setup-system-infra.bash auto-selects
-# this form via sudo_supports_regex_args; see docs/PERMISSION_MODEL.md.
+# Example for hosts whose sudo is 1.9.10 or later and has regex command
+# arguments. Debian 13 with sudo 1.9.16p2 is one such host; the OS name
+# in the filename is a navigational hint, the branch key is the local
+# sudo version. setup-system-infra.bash writes these entries when
+# sudo_supports_regex_args returns true.
 #
-# Pattern parity with validate_ioc_name in bin/ioc-runner:
-# [A-Za-z0-9_] head, then up to 63 of [A-Za-z0-9_-].
+# Each entry binds the whole argument string between ^ and $ to the name
+# rule of validate_ioc_name in bin/ioc-runner: one character of the
+# first-character list, then up to 63 characters of the name alphabet. The
+# lists are written one character at a time, because sudo reads a range
+# such as A-Z by locale. Root is the only run-as user, and the group list
+# !ALL makes sudo refuse the -g option.
+# See docs/PERMISSION_MODEL.md.
 
-# Allow trained engineers to manage ONLY EPICS template services
-%ioc ALL=(root) NOPASSWD: /usr/bin/systemctl ^start epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
-                          /usr/bin/systemctl ^stop epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
-                          /usr/bin/systemctl ^restart epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
-                          /usr/bin/systemctl ^status epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
-                          /usr/bin/systemctl ^enable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
-                          /usr/bin/systemctl ^disable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
-                          /usr/bin/systemctl ^daemon-reload$
+# Delegate the management of the EPICS template services and nothing else.
+%ioc ALL=(root:!ALL) NOPASSWD: /usr/bin/systemctl ^start epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^stop epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^restart epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^status epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^enable epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^disable epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^daemon-reload$

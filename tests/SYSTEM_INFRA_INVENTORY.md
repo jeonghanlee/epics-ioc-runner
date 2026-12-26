@@ -11,8 +11,9 @@ Expected Counts: [`reporting-counts.csv`](reporting-counts.csv)
   installed path.
 - The S02 sudoers existence check also governs S03 and S06.
 - The S02 logrotate-policy existence check also governs S04.
-- S06 regex applicability governs its prerequisite and behavior checks.
-- S06 probe-user availability governs the two regex behavior checks.
+- S06 probe-account availability and the default sudoers locale govern the
+  fifteen S06 checks that ask sudo. Probe-account availability also governs
+  the S06 UTF-8 locale check, which governs `utf8-caller-name-refused`.
 - S07 SELinux applicability governs the context-tool and policy-context checks.
 - S07 `/usr/sbin/matchpathcon` availability and the matching S02 policy-file
   existence check govern each policy-context check.
@@ -21,8 +22,8 @@ Expected Counts: [`reporting-counts.csv`](reporting-counts.csv)
 
 ## Test Method Assignment
 
-The S03 sudoers syntax check, the S04 logrotate syntax check, the two S06
-authorization probes, and the two S07 policy-context checks use `real-path`.
+The S03 sudoers syntax check, the S04 logrotate syntax check, the fifteen S06
+checks that ask sudo, and the two S07 policy-context checks use `real-path`.
 All other rows use `direct-inspection` against the actual installed host state.
 
 ## Current Branch Mapping
@@ -34,9 +35,16 @@ All other rows use `direct-inspection` against the actual installed host state.
 - The S05 missing-include branch closes include-directive-exists as FAIL and
   include-directive-final as SKIP. The present branch closes both normally.
 - The S06 missing-policy branch reuses the S02 sudoers existence result instead
-  of creating a duplicate identity. The glob-policy branch closes
-  regex-policy-applicable and its dependents as NA. User creation failure
-  closes probe-user-available and its behavior dependents as SKIP.
+  of creating a duplicate identity. Both policy forms run the same nineteen
+  checks. A tool of the step that `PATH` does not hold, an account that cannot
+  be created, or an existing account of a probe name without the groups the
+  step needs closes probe-accounts-available, utf8-locale-available and the
+  fifteen checks that ask sudo as SKIP. `BOUNDARY_TOOLS` in
+  `tests/lib/test-sudoers-boundary.bash` lists the tools. A sudoers
+  locale other than `C` closes sudoers-locale-default and those fifteen checks
+  as SKIP. A missing `en_US.UTF-8` locale closes utf8-locale-available and
+  utf8-caller-name-refused as SKIP. A policy file that changes while the step
+  asks sudo closes the fifteen checks as FAIL.
 - The S07 inactive-SELinux branch closes all four identities as NA. On an
   active host, an unavailable `/usr/sbin/matchpathcon` fails its prerequisite
   and skips both context checks; a missing policy file skips only its matching
@@ -78,10 +86,25 @@ All other rows use `direct-inspection` against the actual installed host state.
 | S04 | `system-infra.S04.nodateext-pinned` | `BEHAVIOR` | Policy contains `nodateext`. |
 | S05 | `system-infra.S05.include-directive-exists` | `REQUIRED` | Main sudoers policy contains the sudoers.d include directive. |
 | S05 | `system-infra.S05.include-directive-final` | `BEHAVIOR` | No active rule follows the include directive. |
-| S06 | `system-infra.S06.regex-policy-applicable` | `APPLICABILITY` | Deployed sudoers policy uses anchored regex commands. |
-| S06 | `system-infra.S06.probe-user-available` | `PREREQUISITE` | A safe ioc-group probe user is available. |
-| S06 | `system-infra.S06.bad-name-denied` | `BEHAVIOR` | Anchored policy denies an out-of-model service name. |
-| S06 | `system-infra.S06.good-name-allowed` | `BEHAVIOR` | Anchored policy allows a valid service name. |
+| S06 | `system-infra.S06.policy-form-matches-sudo-version` | `BEHAVIOR` | Installed sudoers policy has the form that setup writes for the installed sudo version. |
+| S06 | `system-infra.S06.probe-accounts-available` | `PREREQUISITE` | A member of `ioc` and a user outside it are available as probe accounts. |
+| S06 | `system-infra.S06.sudoers-locale-default` | `PREREQUISITE` | sudo parses sudoers under the locale `C`. |
+| S06 | `system-infra.S06.utf8-locale-available` | `PREREQUISITE` | The locale `en_US.UTF-8` is effective for the member. |
+| S06 | `system-infra.S06.inside-set-authorized` | `BEHAVIOR` | sudo authorizes the delegated commands for a member of `ioc`. |
+| S06 | `system-infra.S06.extra-unit-refused` | `BEHAVIOR` | sudo refuses a further unit after the IOC unit. |
+| S06 | `system-infra.S06.unit-file-path-refused` | `BEHAVIOR` | sudo refuses a unit file path as a further argument. |
+| S06 | `system-infra.S06.slash-in-unit-refused` | `BEHAVIOR` | sudo refuses a slash inside the unit argument. |
+| S06 | `system-infra.S06.option-after-unit-refused` | `BEHAVIOR` | sudo refuses an option after the unit. |
+| S06 | `system-infra.S06.name-outside-rule-refused` | `BEHAVIOR` | sudo refuses a unit name outside the IOC name rule. |
+| S06 | `system-infra.S06.other-verb-or-unit-refused` | `BEHAVIOR` | sudo refuses another verb and another unit. |
+| S06 | `system-infra.S06.word-order-refused` | `BEHAVIOR` | sudo refuses the delegated words in another order. |
+| S06 | `system-infra.S06.runas-and-environment-refused` | `BEHAVIOR` | sudo refuses another run-as user, a run-as group and an environment setting. |
+| S06 | `system-infra.S06.other-program-refused` | `BEHAVIOR` | sudo refuses another program and `systemctl` under another path. |
+| S06 | `system-infra.S06.utf8-caller-name-refused` | `BEHAVIOR` | sudo refuses a non-ASCII unit name from a caller under a UTF-8 locale. |
+| S06 | `system-infra.S06.inner-bytes-equal-name-alphabet` | `BEHAVIOR` | The bytes that sudo authorizes inside a unit name equal the name alphabet. |
+| S06 | `system-infra.S06.first-bytes-equal-first-character-list` | `BEHAVIOR` | The bytes that sudo authorizes at the start of a unit name equal the first-character list. |
+| S06 | `system-infra.S06.generated-lists-agree` | `BEHAVIOR` | sudo answers generated argument lists as the name rule computes. |
+| S06 | `system-infra.S06.outsider-password-demanded` | `BEHAVIOR` | sudo demands a password from a user outside `ioc`. |
 | S07 | `system-infra.S07.selinux-active` | `APPLICABILITY` | SELinux is active on the installed host. |
 | S07 | `system-infra.S07.matchpathcon-available` | `PREREQUISITE` | `/usr/sbin/matchpathcon` is executable when SELinux is active. |
 | S07 | `system-infra.S07.sudoers-policy-context-valid` | `BEHAVIOR` | The sudoers policy context matches active SELinux policy. |
@@ -92,6 +115,15 @@ All other rows use `direct-inspection` against the actual installed host state.
 Every supported installed-conformance invocation declares the same identities
 in this order and compares the closed catalog with `reporting-counts.csv`.
 Missing required paths do not reduce `Total`; they close the existence check as
-`FAIL` and dependent checks as `SKIP`. A glob-form sudoers policy closes the
-S06 applicability branch as `NA`; inactive SELinux closes S07 as `NA`.
+`FAIL` and dependent checks as `SKIP`. Inactive SELinux closes S07 as `NA`.
 Unexpected termination closes every remaining open identity as `SCRIPT_ERROR`.
+
+## Proof of the S06 checks
+
+`tests/lib/test-sudoers-boundary.bash` holds the queries of S06 and the IOC
+name rule that computes their expected outcomes.
+`tests/run-sudoers-boundary-series.bash` runs the suite in disposable
+containers of three sudo versions on each policy of
+`tests/fixtures/sudoers-boundary-mutations.txt` and compares the S06 records
+with the predictions of that table. The series runs after a change of the
+library, of S06, of the driver, or of the table.

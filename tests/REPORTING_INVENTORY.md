@@ -27,6 +27,12 @@ and must not create a terminal state for a suite check. It accepts only a
 complete machine-record file validated against the producer exit status and
 keeps child human output outside that validation boundary.
 
+`run-sudoers-boundary-series.bash` is the mutation series of step S06 of the
+system-infra suite. It runs that suite in disposable containers, reads its
+machine records and query records, and reports one verdict for each run of
+`fixtures/sudoers-boundary-mutations.txt`. It owns no product check ID and
+emits no shared `TEST`/`STEP`/`SUITE` record.
+
 ## Fixed-Vector Rules
 
 Standalone installation boundary regressions in `test-install-boundaries.bash`

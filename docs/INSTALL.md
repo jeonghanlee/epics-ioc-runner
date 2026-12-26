@@ -264,7 +264,7 @@ These conditions have distinct outcomes:
 
 - If the sudo version probe fails or its output cannot be parsed, setup
   warns and selects the glob-form policy. The same policy applies to sudo
-  versions below 1.9.10; see the [permission model](PERMISSION_MODEL.md#residual-risk-on-sudo--1910-hosts).
+  versions below 1.9.10; see the [permission model](PERMISSION_MODEL.md#delegation-boundary-of-the-two-policy-forms).
 - If the generated sudoers policy fails syntax validation, setup exits 1
   before replacing the installed policy.
 - If `/etc/sudoers` is missing, lacks the required includedir, or has active
@@ -325,24 +325,27 @@ chmod 2770 /etc/procServ.d/
 
 ### Restricted sudoers configuration
 Configure service-control delegation for members of the `ioc` group.
-On sudo >= 1.9.10, the anchored regex policy restricts service operations to
-`epics-@<name>.service` instances. Older sudo uses the broader glob policy
-described below.
+The policy restricts service operations to `epics-@<name>.service` instances.
+Its form depends on the sudo version: an anchored regex policy on
+sudo >= 1.9.10, and a glob policy with two negated entries on older sudo. The
+[permission model](PERMISSION_MODEL.md#delegation-boundary-of-the-two-policy-forms)
+describes the boundary of each form.
 
 The runner requires `/usr/bin/systemctl`. For sudo 1.9.10 or later, deploy the
 regex form below, which accepts the runner's IOC-name syntax:
 ```bash
 
 SYSTEMCTL_BIN="/usr/bin/systemctl"
+NAME_FIRST_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
 
 cat <<EOF > /etc/sudoers.d/10-epics-ioc
-%ioc ALL=(root) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                          ${SYSTEMCTL_BIN} ^stop epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                          ${SYSTEMCTL_BIN} ^restart epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                          ${SYSTEMCTL_BIN} ^status epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                          ${SYSTEMCTL_BIN} ^enable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                          ${SYSTEMCTL_BIN} ^disable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\\.service\$, \\
-                          ${SYSTEMCTL_BIN} ^daemon-reload\$
+%ioc ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^stop epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^restart epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^status epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^enable epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^disable epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+                               ${SYSTEMCTL_BIN} ^daemon-reload\$
 EOF
 
 chmod 0440 /etc/sudoers.d/10-epics-ioc
@@ -352,19 +355,22 @@ chmod 0440 /etc/sudoers.d/10-epics-ioc
 /usr/sbin/matchpathcon -V /etc/sudoers.d/10-epics-ioc
 ```
 
-On hosts with sudo < 1.9.10, the deployment script emits the glob form
-(`<verb> epics-@*.service`) and a warning. This fallback can authorize
-additional, unrelated unit arguments and does not provide IOC-only delegation.
-Before deploying it, assess the
-[glob-policy risk](PERMISSION_MODEL.md#residual-risk-on-sudo--1910-hosts).
-If your site accepts that broader delegation, replace each service-operation
-regex in the manual policy with `<verb> epics-@*.service`.
-Keep `daemon-reload` as an exact argument without regex anchors.
+The policy writes the name characters one at a time. Do not shorten the list
+to a range such as `A-Z`, because sudo reads a range by locale. The run-as
+specification `(root:!ALL)` names root as the only run-as user and makes sudo
+refuse the `-g` option.
+
+On hosts with sudo < 1.9.10, the deployment script writes the glob form: one
+glob entry per verb, followed by two negated entries.
+`policy/10-epics-ioc_rocky8_example` in the source tree holds these entries.
+To deploy the form by hand, copy that file to `/etc/sudoers.d/10-epics-ioc`
+and apply the mode and SELinux steps above. Keep the negated entries after
+the verb entries, because sudo uses the last matching entry.
 
 > Preserve the single space between each verb and its unit pattern. Sudo
 > matches the regex against the literal argument string.
 
-> **Important:** The `@includedir /etc/sudoers.d` (or legacy `#includedir`) directive in `/etc/sudoers` must be the final active line. User-specific rules placed after it are evaluated after the drop-in policies. A later rule that also matches the invoking user and command can override the NOPASSWD setting (for example, `alice ALL=(ALL) ALL` for commands run by `alice`). Verify with `sudo -l` on a group member account: the `(root) NOPASSWD: /usr/bin/systemctl ...` entry must appear last.
+> **Important:** The `@includedir /etc/sudoers.d` (or legacy `#includedir`) directive in `/etc/sudoers` must be the final active line. User-specific rules placed after it are evaluated after the drop-in policies. A later rule that also matches the invoking user and command can override the NOPASSWD setting (for example, `alice ALL=(ALL) ALL` for commands run by `alice`). Verify with `sudo -l` on a group member account: the `(root : !ALL) NOPASSWD: /usr/bin/systemctl ...` entry must appear last.
 
 ### systemd template unit deployment
 Deploy one shared template for every IOC instance, resolving the installed

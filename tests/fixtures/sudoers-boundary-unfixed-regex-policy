@@ -1,0 +1,13 @@
+# Regex-form sudoers policy that setup-system-infra.bash wrote for sudo 1.9.10
+# or later before the delegation was limited to IOC units. It writes the name
+# characters as ranges, which sudo reads by locale, and carries (root), under
+# which sudo accepts -u root -g root and, before sudo 1.9.14, -g with a group
+# of the caller. The sudoers boundary series runs this file as the failing
+# reference of the regex form. It is not installed anywhere.
+%ioc ALL=(root) NOPASSWD: /usr/bin/systemctl ^start epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
+                          /usr/bin/systemctl ^stop epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
+                          /usr/bin/systemctl ^restart epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
+                          /usr/bin/systemctl ^status epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
+                          /usr/bin/systemctl ^enable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
+                          /usr/bin/systemctl ^disable epics-@[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.service$, \
+                          /usr/bin/systemctl ^daemon-reload$

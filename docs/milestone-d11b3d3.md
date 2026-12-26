@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: none
 
-Next session entry point: Wait for an accepted work scope, then add its milestone or Backlog entry to `docs/milestone-d11b3d3.md` before implementation. No release version is selected.
+Next session entry point: Step 7 of the accepted plan of M1 in `docs/milestone-d11b3d3.md` ran on 2026-12-26: the rehearsal, T1, T2 and T3 passed and are recorded under Verification Results of M1. Land the change of steps 1 to 7 under the owner's separate commit and push authority, and record the landing under Closure Evidence of M1.
 
 ## Milestone
 
@@ -15,17 +15,698 @@ Next session entry point: Wait for an accepted work scope, then add its mileston
 
 | ID | Work unit | Type | Status | Ready | Deps | Done when / Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
+| M1 | Limit sudoers delegation to IOC units | Milestone | In progress | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
+| M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Blocked | No | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
+| G1 | Gate consumers for the acceptance runs | External gate | Open | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 
-Milestone tally: 0 assigned work items.
+Milestone tally: 3 assigned work items (1 In progress, 1 Blocked, 1 Open).
 
 ### Decisions
 
 | ID | Decision | Decision Date |
 | --- | --- | --- |
+| D1 | The work considers the two Gate platforms, Rocky Linux 8.10 and Debian 13; Rocky Linux 8.10 with sudo 1.9.5p2 is the minimum. | 2026-12-24 |
+| D2 | Both policy forms write the name characters as explicit lists. | 2026-12-24 |
+| D3 | The GitHub issue is filed after the fix. | 2026-12-24 |
+| D4 | Both policy forms give the Runas_Spec the group list `!ALL`, so that sudo refuses the `-g` option. | 2026-12-24 |
+| D5 | Rocky Linux 8.10 is taken with systemd 239-82.el8_10.21, the build that the distribution ships now. | 2026-12-25 |
+| D6 | The boundary test runs inside `S06` of the system-infra suite; the mutation series stays a separate driver that runs when the check changes. | 2026-12-25 |
+| D7 | The container series runs on three sudo version bands; Debian 12 with sudo 1.9.13p3 is its environment for sudo 1.9.10 to 1.9.13. | 2026-12-25 |
+| D8 | The series driver installs the policy file of each run and starts the suite; it does not run setup. | 2026-12-25 |
+| D9 | This work corrects the end of `test_infrastructure_files`, which ends the system-infra suite after `S02` when the logrotate policy is absent. | 2026-12-25 |
+| D10 | A run of `S06` leaves no mail and no session line on its host: `setpriv` starts each query, the user outside `ioc` asks one run-form `status` query, and the shell commands of `-s` and `-i` are asked in the list form. | 2026-12-25 |
+| D11 | The size of the test of M1: 88 rows, 53 runs of the series, a rehearsal of eleven runs and six runs of the source contract check, with the three kinds of rerun that its Test Contract names. | 2026-12-25 |
+| D12 | `S06` uses an account that already holds the name of a probe account after `id` shows the groups that the contract needs, and does not remove it. | 2026-12-25 |
 
 ### Milestone Details
 
-No assigned work.
+#### M1 - Limit sudoers delegation to IOC units
+
+Origin: d11b3d3 / M1
+Identity History: none
+GitHub Issue: none
+Status: In progress
+
+##### Summary
+
+On Rocky Linux 8.10, whose sudo 1.9.5p2 is older than 1.9.10, `bin/setup-system-infra.bash` of commit 5cf4635 installs a glob-form sudoers policy with entries of the form `<verb> epics-@*.service`. sudo matches command arguments as one string joined with spaces, and a `*` in that string also matches spaces and `/`. The policy therefore authorizes any `systemctl` command line that starts with an allowed verb and `epics-@` and ends with `.service`, including further arguments such as a second unit or a unit file path after `enable`. The delegation exists so that an `ioc` group member can operate the `epics-@<name>.service` instances and nothing else.
+
+The anchored regex form that Debian 13 receives from that commit writes the characters of `<name>` as ranges such as `A-Z`, and sudo reads a range by locale. From a caller under `en_US.UTF-8` or `fr_FR.UTF-8`, `sudo -l` reports a unit name that holds a letter such as `é` as authorized although running the command is refused, and with `sudoers_locale` set to `en_US.UTF-8` sudo authorizes such a command in the run form.
+
+Both forms that setup of commit 5cf4635 writes carry the Runas_Spec `(root)`. Under it a sudo older than 1.9.14 also accepts `sudo -g <group>` for a group that the caller belongs to and runs the command as the caller with that group. sudo 1.9.14 fixed this; the regex form is installed from sudo 1.9.10, so it is affected on sudo 1.9.10 to 1.9.13.
+
+This work considers the two platforms that the gate tests. Rocky Linux 8.10 ships sudo 1.9.5p2 and receives the glob form, which at that commit has the first defect; Debian 13 ships sudo 1.9.16p2 and receives the anchored regex form, which at that commit has the second. Rocky Linux 8.10 is the minimum: the policy below is written for its sudo 1.9.5p2 and tested on it, and an older release or an older sudo is not considered. Rocky Linux 8.10 is taken with systemd 239-82.el8_10.21, the build that the distribution ships now.
+
+This work replaces the glob fallback with a policy that grants the intended set on sudo 1.9.5p2 and, beyond it, only the one argument form named under Claim, which `systemctl` refuses. In both policy forms it writes the name characters one by one instead of as ranges and gives the Runas_Spec the group list `!ALL`, so that sudo refuses the `-g` option. It moves the boundary test into the system-infra suite, which then checks the installed policy of either form on every release, and keeps the proof of those checks as a separate mutation series. It also corrects the end of `test_infrastructure_files` in that suite, which at commit 5cf4635 ends the suite after `S02` on a host without the logrotate policy.
+
+###### sudo version bands
+
+The policy form and the behaviour of sudo depend on the sudo version, not on the distribution. The test takes its band from the version that `sudo -V` reports.
+
+| Band | sudo version | Policy form that setup writes | `-g` with a group of the caller under `(root)` | Environment of the series |
+| --- | --- | --- | --- | --- |
+| A | below 1.9.10 | glob entries with negated entries | accepted | Rocky Linux 8.10, sudo 1.9.5p2 |
+| B | 1.9.10 to 1.9.13 | regex | accepted | Debian 12, sudo 1.9.13p3, in the container series only |
+| C | 1.9.14 or later | regex | refused | Debian 13, sudo 1.9.16p2 |
+
+###### Root Cause
+
+- sudo 1.9.5p2 calls `fnmatch()` without flags on the space-joined argument string (`command_args_match` in `plugins/sudoers/match_command.c`). Its sudoers manual states that wildcards in command line arguments match across word boundaries and match `/`.
+- `sudo_supports_regex_args` in `bin/setup-system-infra.bash` selects the glob form below sudo 1.9.10, and also when `sudo -V` fails or its output cannot be parsed.
+- The regex form of commit 5cf4635 writes the name characters as ranges (`[A-Za-z0-9_]`, `[A-Za-z0-9_-]`). sudo decides the list form (`sudo -l` with a command) under the locale of the caller and the run form under the sudoers locale, `C` by default; under a UTF-8 locale such as `en_US.UTF-8` a range also holds non-ASCII letters such as `é`.
+- A sudo older than 1.9.14 does not consult the run-as user list of a Runas_Spec when only `-g` is given: it takes the caller as the run-as user and accepts a group that the caller belongs to (`runaslist_matches` in `plugins/sudoers/match.c` of sudo 1.9.5p2 and of 1.9.10). Under `(root)` it therefore accepts `sudo -g ioc` from a member of `ioc`. The release notes of sudo 1.9.14 list this as a fixed bug, and sudo 1.9.16p2 checks the run-as user list in every case.
+- At commit 5cf4635 nothing in the release procedure runs the full boundary on an installed policy: the system-infra suite asks two questions on the regex form and none on the glob form, and the Gate scenario `S11` asks one.
+- At that commit no check asserts that an `ioc` member is refused anything under the glob form:
+  - `S06` in `tests/test-system-infra.bash` records its four checks as `NA` when the deployed policy is the glob form, and `NA` does not affect the suite result.
+  - The glob branch of `gate/drivers/host/sys-s11.bash` counts PASS when sudo passes a malformed unit name through and systemd refuses the job.
+  - The check in `tests/test-system-lifecycle.bash` that a `start` is refused covers only a user outside `ioc`.
+- #57 kept the glob form on the statement that `enable` with a path cannot be reached because the `epics-@` prefix forbids an absolute path. The path arrives as a second argument, which the glob accepts. The repository holds no record of the probes that statement refers to.
+- #68 (be81f07) and the later documentation changes (ecde536, bff8169) kept the policy on the premise that the exposure was limited to operations on unrelated services.
+
+###### Evidence
+
+| Kind | Statement |
+| --- | --- |
+| Observed | The sudo 1.9.5p2 source and manual text cited above. |
+| Observed | On Rocky 8, a policy query for the service account with a second unit after the IOC unit returned exit 0 (2026-09-30, recorded by 46fff66). No service operation ran. |
+| Observed | The three check behaviours listed under Root Cause, read from the tree of commit 5cf4635. |
+| Observed | In disposable containers on 2026-12-24, on Rocky Linux 8.10 with sudo 1.9.5p2-2.el8_10 and the seven glob entries that setup of commit 5cf4635 writes, `sudo -n -l` authorized `enable epics-@x.service /tmp/evil.service` and `start epics-@x.service sshd.service` for a member of `ioc`; with the candidate policy it answered not allowed for both. A site had reported the first on a Rocky 8.10 host. |
+| Observed | In the same run, on Rocky Linux 8.10 with the candidate policy and on Debian 13 with sudo 1.9.16p2-3+deb13u9 and the regex policy as proposed, for a member of `ioc`: `sudo -n -l` authorized `start epics-@a.service`, answered not allowed with `sshd.service` as a further argument, and authorized the verb and the unit passed as one argument. Run with `sudo -n`, the one-argument command ended in the unknown-verb error of `systemctl` with exit status 1 on both. |
+| Observed | On Debian 13 with the regex policy that setup of commit 5cf4635 writes, for a unit name that holds the letter `é` (U+00E9): `sudo -n -l` answered not allowed under `LC_ALL=C` and authorized under `en_US.UTF-8` and under `fr_FR.UTF-8`; in the run form under `en_US.UTF-8` sudo refused the command with a password demand. With `Defaults sudoers_locale=en_US.UTF-8` added, sudo authorized the command in the run form. |
+| Observed | With the two policies as proposed, for the same name on both platforms: `sudo -n -l` answered not allowed under `LC_ALL=C`, `en_US.UTF-8` and `fr_FR.UTF-8`, and authorized `start epics-@test.service` under `fr_FR.UTF-8`; in the run form sudo refused the name. With `Defaults sudoers_locale=en_US.UTF-8` added, sudo still refused the name and a command with a second unit in the run form, and authorized `start epics-@a.service`. |
+| Observed | On Rocky Linux 8.10 the candidate policy answered not allowed for `start` with an empty name, with a first character `-`, with `epics-@../x.service`, and with a second unit after a name that starts with `-`. |
+| Observed | On Debian 13 the regex policy as proposed answered not allowed for `start epics-@x-service`; with the backslash before `.service` removed it authorized it. |
+| Observed | In disposable containers on 2026-12-24, for a member of `ioc` and a command inside the set under the Runas_Spec `(root)`: on Rocky Linux 8.10 `sudo -n -l -g ioc` answered authorized, with the candidate entries and with the glob entries that setup of commit 5cf4635 writes, and on Debian 13 it answered not allowed. `-g root` and `-u ioc-srv` answered not allowed on both. |
+| Observed | In the same containers, with a rule for `/usr/bin/id` added for the probe only, `sudo -n -g ioc /usr/bin/id` on Rocky Linux 8.10 printed the uid of the member and the gid of `ioc`, the same identity that `sg ioc -c /usr/bin/id` printed without sudo. |
+| Observed | With the Runas_Spec `(root:!ALL)` in both policies, `sudo -n -l` with `-g ioc`, with `-g users`, the primary group of the member, with `-g root` and with `-u root -g root` answered not allowed on both platforms; without `-g` a command inside the set stayed authorized. |
+| Observed | On Debian 13, `visudo -cf` refused the regex policy with every `$` removed (`unterminated regular expression`). |
+| Observed | On Rocky Linux 8.10 the one-argument command, run with `sudo -n` for each of the six verbs on 2026-12-25 (2026-12-24 PST), ended in `Unknown operation` with exit status 1 on systemd 239-82.el8, which the container image holds, and on systemd 239-82.el8_10.21, which the distribution ships now. On Debian 13 with systemd 257.13-1~deb13u1 it ended in `Unknown command verb` with exit status 1. |
+| Observed | On Rocky Linux 8.10 on 2026-12-25, with the candidate policy without its `NOPASSWD` tag, `sudo -n -k -l` demanded a password for a command inside the set, with `-g root` and with `-u ioc-srv`, and answered not allowed without a password demand with `-g ioc` and with `-g users`, the two groups of the member. |
+| Observed | On both platforms on 2026-12-25, with a policy without the `NOPASSWD` tag and one credential record per user (`timestamp_type=global`): `sudo -n -l` demanded a password for a command inside the set, answered authorized after the member had authenticated once, demanded a password again with `-k`, and answered authorized again without it. With `-k` a query does not depend on a cached credential and does not remove it. |
+| Observed | In a rehearsal on 2026-12-24 the boundary test of the earlier plan ran its full population in disposable containers. With the Runas_Spec `(root:!ALL)` all 332 checks passed on Rocky Linux 8.10 and on Debian 13. With `(root)` all 332 passed on Debian 13 and the `-g ioc` row failed on Rocky Linux 8.10. With the glob entries that setup of commit 5cf4635 writes 147 checks failed on Rocky Linux 8.10: the checks of the classes that the Test Contract of that plan named for the unfixed policy, 146 in all, and the `-g ioc` row. The rehearsal is not T1. |
+| Observed | On Debian 12 with sudo 1.9.13p3 on 2026-12-25, with the regex entries under `(root)`: `sudo -n -k -l -g ioc` answered authorized for a command inside the set, and `sudo -g ioc /usr/bin/id` under a probe rule printed the uid of the member and the gid of `ioc`. Under `(root:!ALL)` it answered not allowed, also with `-u root -g root`, and a command inside the set stayed authorized. |
+| Observed | On sudo 1.9.13p3 and on sudo 1.9.16p2 on 2026-12-25, eight edited forms of the regex policy passed `visudo -cf` and answered as follows. Without the `restart` entry, `restart` was not allowed. With a `reload` entry, `reload epics-@x.service` was authorized. With the command `ALL` added, `reload` and `/usr/bin/true` were authorized and `-E` was accepted. With `(ALL:ALL)`, `-u ioc-srv`, `-g ioc` and `-u root -g root` were authorized. With `(root)`, `-u root -g root` was authorized on both and `-g ioc` on 1.9.13p3 only. With `SETENV:`, `-E` was accepted. With `ALL` in place of `%ioc`, the user outside `ioc` was authorized. Without `NOPASSWD:`, every query met a password demand except `-g ioc`, which was not allowed. |
+| Observed | In containers of the three environments on 2026-12-25, `bin/setup-system-infra.bash --full` wrote the glob form on sudo 1.9.5p2 and the regex form on sudo 1.9.13p3 and 1.9.16p2. It needs `procServ`. In each it ended with status 1 after the unit template, at `systemctl daemon-reload`, the next command of the script; on Debian 13 the last output was the message of `systemctl` that the system was not booted with systemd as PID 1. The logrotate policy, the runner and the completion file were not written. |
+| Observed | In the Debian 13 container of that run, which then held the sudoers policy and no logrotate policy, `tests/test-system-infra.bash` of commit 5cf4635 ended with status 1 after `S02`, and the 19 checks of `S03` to `S07` closed as `SCRIPT_ERROR`. `test_infrastructure_files` ends with `[[ -f "${LOGROTATE_FILE}" ]] && LOGROTATE_EXISTS=1`; without that file the function returns 1 and `set -e` ends the suite. |
+| Observed | With the two closing statements of that function written as `if` statements in a copy of the suite, the suite reached `S06` on 2026-12-25 in containers that held only the packages, the `ioc` group, the `ioc-srv` account and a policy file: the four checks of `S06` passed on Debian 13 with the regex policy and closed as `NA` on Rocky Linux 8.10 with the candidate policy, and no check closed as `SCRIPT_ERROR`. |
+| Observed | The suite of commit 5cf4635 without that change also reached `S06` in such containers on 2026-12-25 once they held the logrotate policy that setup writes: `S04` passed its eight checks, the four checks of `S06` passed on Debian 13 and closed as `NA` on Rocky Linux 8.10, and no check closed as `SCRIPT_ERROR`. |
+| Observed | On Debian 12 with sudo 1.9.13p3 on 2026-12-25, the five edited forms of the regex policy that the first series ran on sudo 1.9.16p2 passed `visudo -cf`, and each authorized what its edit admits: with `.*` before the `$` anchors a second unit, `daemon-reload x` and `epics-@x.servicex`; without the length bound a name of 65 characters; with `.` in the alphabet `epics-@a.b.service`; without the backslash `epics-@x-service`; with the lists as ranges the name with `é` from a caller under `en_US.UTF-8`. The unedited policy refused each of these. |
+| Observed | In a Debian 13 container on 2026-12-25, `tests/test-source-regression.bash` of commit 5cf4635, started through sudo by an ordinary user, closed its four `S19` checks as `PASS`. The suite as a whole ended as `FAIL` there: one check of `S22` failed and the steps from `S24` on did not run. |
+| Observed | In containers on 2026-12-25 with a listener on `/dev/log`, on sudo 1.9.5p2, 1.9.13p3 and 1.9.16p2: a query started through `runuser -u` added two `pam_unix` session lines of `runuser`, and a query started through `setpriv --reuid --regid --init-groups` added none; sudo answered the 17 kinds of query asked both ways alike. sudo itself logged one line for a refused `-E` and one for a refused variable assignment, and none for a list-form query, authorized or refused, or for a password demand. 200 refused list-form queries took 0.7 to 1.6 seconds. |
+| Observed | In the same containers, with a recording program at the mailer path of sudo: with `mail_badpass` set, sudo started the mailer once for each list-form query of the user outside `ioc` (four kinds asked on sudo 1.9.16p2, three on 1.9.13p3, one on 1.9.5p2) and once for the `-s` and for the `-i` query of the member, all of which end in a password demand, and not for the run-form queries of the user outside `ioc` (`status` on each version; `start`, `-E` and `-s` on 1.9.13p3 and 1.9.16p2). Without `mail_badpass` it started the mailer for none of them; the control on sudo 1.9.5p2 and 1.9.16p2 ran as shipped, set, unset and as shipped again. The `/etc/sudoers` of Debian 12 and 13 sets `mail_badpass`, that of Rocky Linux 8.10 does not. |
+| Observed | In the same containers with `mail_badpass` set: the list-form queries of `/bin/sh -c` and `/bin/bash -c` with a command inside the set answered not allowed and started no mailer, and answered authorized with the command `ALL` added to the policy. The run-form `status` query of the user outside `ioc` met a password demand and started no mailer, and ran the command with `ALL` in place of `%ioc`. |
+| Observed | On Rocky Linux 8.10 on 2026-12-25, `useradd -M -N` created a mail spool file for the account, and `userdel` without `-r` left it in `/var/spool/mail`. On Debian 12 and 13 no such file was created. |
+| Observed | On sudo 1.9.5p2, 1.9.13p3 and 1.9.16p2 on 2026-12-25: `sudo -V` run as root printed `Locale to use while parsing sudoers: C`, and `en_US.UTF-8` in its place while a drop-in set `sudoers_locale`; run as the member it printed no such line. `locale charmap` under `LC_ALL=en_US.UTF-8`, run as the member, printed `ANSI_X3.4-1968` before that locale was installed and `UTF-8` afterwards. |
+| Observed | On Rocky Linux 8.10, Debian 12 and Debian 13 on 2026-12-25, `useradd -M -N -d /nonexistent` made an account without a home directory, and `userdel -r` removed it with status 0, together with its membership in `ioc` and, on Rocky Linux 8.10, its mail spool file; Debian had made no such file. |
+| Observed | On sudo 1.9.5p2, 1.9.13p3 and 1.9.16p2 on 2026-12-25, sudo answered alike on each: an authorized list-form query printed the command with status 0, a list-form query that is not allowed printed nothing with status 1, a password demand printed `sudo: a password is required`, a refused `-E` printed `sudo: sorry, you are not allowed to preserve the environment`, and a refused variable assignment printed `sudo: sorry, you are not allowed to set the following environment variables:` and the name. On sudo 1.9.16p2 a list-form query for a path that does not exist printed `sudo: <path>: command not found`. |
+| Observed | In the same containers a member ran `sudo -n /usr/bin/systemctl start 'epics-@bad name.service'`, the command of the Gate scenario `S11`. With the candidate policy on sudo 1.9.5p2 sudo answered `Sorry, user <name> is not allowed to execute` and the command; with the regex policy as proposed and with the one that setup of commit 5cf4635 writes, on sudo 1.9.13p3 and 1.9.16p2, it answered `sudo: a password is required`; with the glob entries that setup of commit 5cf4635 writes, on sudo 1.9.5p2, sudo ran the command. |
+| Observed | On Debian 13 with sudo 1.9.16p2-3+deb13u9 at 2026-12-25T19:33Z (2026-12-25 11:33 PST), the boundary test of the earlier plan ran its full population on the candidate policy, the glob form: all 332 checks passed, with 5,292 queries of the member and 87 of the user outside `ioc`. |
+| Observed | At 2026-12-25T20:18Z (2026-12-25 12:18 PST), in containers of the three environments, `bin/setup-system-infra.bash --full` of the working tree with step 1 of the plan wrote the glob form on sudo 1.9.5p2 and the regex form on sudo 1.9.13p3 and 1.9.16p2. In each the lines of the written file that are not comments equalled the entries of the example policy of that form byte for byte, and `visudo -cf` accepted the file. |
+| Not executed by anyone | Registering a unit file through the `enable` command above and a root process started from it on Rocky Linux 8.10. |
+| Not executed by anyone | Whether the pager that `sudo systemctl status epics-@<name>.service` opens on a terminal refuses to run a command on the Rocky Linux 8.10 systemd package (the CVE-2023-26604 behaviour). |
+
+##### Scope
+
+###### Name characters
+
+Both policy forms spell the two character sets of the name rule one character at a time. The first-character list is `ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_`, 63 characters; the name alphabet is that list followed by `-`, 64 characters. They are not shortened to ranges such as `A-Z`, because sudo reads a range by locale (Root Cause).
+
+###### Run-as user and group
+
+Both policy forms carry the Runas_Spec `(root:!ALL)`: root is the only run-as user, and the negated `ALL` in the group list makes sudo refuse the `-g` option with any group. Under `(root)` alone, a sudo older than 1.9.14 accepts `-g` with a group of the caller and runs the command as the caller with that group (Root Cause).
+
+###### Policy for sudo 1.9.5p2 (candidate)
+
+Narrow the first name character of the six verb entries to the first-character list and append two negated entries for the same binary, each scoped to `epics-@` followed by a valid first character. The complete candidate policy is one rule:
+
+```
+%ioc ALL=(root:!ALL) NOPASSWD: /usr/bin/systemctl start epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
+                               /usr/bin/systemctl stop epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
+                               /usr/bin/systemctl restart epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
+                               /usr/bin/systemctl status epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
+                               /usr/bin/systemctl enable epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
+                               /usr/bin/systemctl disable epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
+                               /usr/bin/systemctl daemon-reload, \
+                               !/usr/bin/systemctl * epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]*.service, \
+                               !/usr/bin/systemctl * epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]????????????????????????????????????????????????????????????????*.service
+```
+
+- The first-character list in the verb entries refuses an empty name and every first character outside it, a leading `-` included; the negated entries start at a valid first character and add nothing there. The first negated entry refuses any character outside the name alphabet between the first name character and `.service`, which covers a space, `/`, `.` and the glob characters. The second refuses a name longer than 64 characters; it carries 64 `?` characters after the first-character list.
+- sudo uses the last matching entry, so the negated entries follow the allow entries in the same list.
+- The negated entries carry `*` in the verb position, so a verb entry added later in the form of the six, ahead of the negated entries, is covered without a further negated entry. A verb entry in a broader form is not covered: `<verb> epics-@*.service` authorizes `<verb> epics-@-x.service sshd.service`, and `<verb> *` authorizes `<verb> sshd.service`. For a member of `ioc` who also holds a broader grant from a rule read earlier, they refuse, also with a password, a `systemctl` command line that matches one of the two patterns, whatever precedes the IOC unit: another verb, an option or another unit. Examples are two IOC units in one command and `enable --now epics-@a.service epics-@b.service`. A grant from a rule read later is consulted first and is not limited by them.
+- The sudoers manual of sudo 1.9.5p2 shows a negated argument pattern on the same binary (`/usr/bin/passwd [A-Za-z]*, !/usr/bin/passwd *root*`).
+- sudo joins the arguments with single spaces before matching, so the single argument `start epics-@a.service` matches the `start` entry as the two arguments `start` and `epics-@a.service` do. No glob entry tells the two apart, and the regex form authorizes the single argument as well; it is a residual that neither form can express. `systemctl` reads the whole argument as its verb and refuses it as unknown, so the authorized command acts on no unit.
+
+Whether these entries give the intended set and, beyond it, only the residual above on sudo 1.9.5p2 is the first result of the series. A further part of the set that cannot be expressed is reported as residual; the claim below is not relaxed.
+
+###### Policy for sudo 1.9.10 or later (regex form)
+
+The regex form keeps its seven entries and spells the same two lists:
+
+```
+%ioc ALL=(root:!ALL) NOPASSWD: /usr/bin/systemctl ^start epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^stop epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^restart epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^status epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^enable epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^disable epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+                               /usr/bin/systemctl ^daemon-reload$
+```
+
+###### Repository
+
+Product:
+
+- `bin/setup-system-infra.bash` writes the candidate policy instead of the glob form below sudo 1.9.10 and on the `sudo -V` failure paths, and writes the regex form with the two lists. Both forms carry the Runas_Spec `(root:!ALL)`.
+- `policy/10-epics-ioc_rocky8_example` and `policy/10-epics-ioc_debian13_example` carry the same entries. Their names stay; their headers name the sudo version as the key.
+
+Tests in the release path:
+
+- `tests/lib/test-sudoers-boundary.bash`, new: the boundary test as a library, with the rows, the byte sweeps, the generated lists, the reading of sudo's outcomes and the query records.
+- `tests/test-system-infra.bash`: `S06` runs that library on the installed policy of either form, as two temporary accounts, a member of `ioc` and a user outside it. Its four checks become the nineteen under Checks of S06, and the `NA` branch for the glob form goes. The two closing statements of `test_infrastructure_files` become `if` statements, so that the suite goes on past `S02` when the sudoers policy or the logrotate policy is absent (D9).
+- `tests/test-source-regression.bash`: `S19` compares the name rule of `bin/ioc-runner` with the two lists of the regex entries of setup as character sets, where the `S19` of commit 5cf4635 compares the text of the ranges, and two new checks, `sudoers-regex.equals-example` and `sudoers-glob.equals-example`, require the entries that setup writes for each form to equal the entries of the example policy of that form. The name rule of `bin/ioc-runner` keeps its ranges, because `validate_ioc_name` sets `LC_ALL=C` for the match.
+- `tests/reporting-counts.csv`: `system-infra` from 40 to 55 checks, `source-regression` from 190 to 192.
+- `tests/lib/test-record-validator-self-test.bash`: its baseline is built from the `system-infra` row of `tests/reporting-counts.csv`, so its literals of that count (` pass=5 ` and ` total=40 pass=40 `, on four lines) follow the new count.
+- `gate/drivers/control/s11.bash`, `gate/drivers/host/sys-s11.bash` and the `S11` row of `gate/RUNBOOK.md`: both branches expect the refusal at the sudo gate. The control driver of commit 5cf4635 tells the branch by counting `epics-@*` in the installed policy, which the candidate policy does not hold. The host driver looks for `a password is required`, which the regex policy answers; the candidate policy answers `Sorry, user <name> is not allowed to execute` (Evidence).
+- `gate/RUNBOOK.md` names the locale `en_US.UTF-8` in the fixture state of a consumer; at commit 5cf4635 it names no locale.
+- `gate/drivers/control/suites.bash`: the check-identity pin moves with the two catalogs. Its value comes from a clean matrix run of the Gate, so M2 repins it.
+
+Proof of the checks, outside the release path:
+
+- `tests/run-sudoers-boundary-series.bash`, new: the series driver. For each block of the run table it starts a disposable container of the band, installs the policy file of the run, runs `tests/test-system-infra.bash` and compares the `S06` records and the query records with the table. It does not run setup (D8).
+- `tests/fixtures/sudoers-boundary-mutations.txt`, new: the run table with the predictions of every run.
+- `tests/fixtures/sudoers-boundary-unfixed-glob-policy` and `tests/fixtures/sudoers-boundary-unfixed-regex-policy`, new: the two policy forms that setup wrote before this work.
+
+Documents:
+
+- `docs/PERMISSION_MODEL.md` (the section Delegation boundary of the two policy forms, which replaces Residual risk on sudo < 1.9.10 hosts), `docs/INSTALL.md` (the regex policy text, and the deployment of the glob form from `policy/10-epics-ioc_rocky8_example`, which replaces the advice to write each entry as `<verb> epics-@*.service`), `docs/ARCHITECTURE.md` (Restricted sudoers configuration, with its link to that section) and `system-wide/cockpit/docs/ARCHITECTURE.md` (the access-control diagram, which lists `epics-@<name>.service` entries) describe one delegation boundary for both forms.
+- `tests/README.md` states for each entry point when to run it and what it needs, the locale that `S06` needs, that a host set up by an earlier release runs `make setup` again before `S06` can pass, and the Infrastructure State it verifies; `tests/SYSTEM_INFRA_INVENTORY.md` and `tests/SOURCE_REGRESSION_INVENTORY.md` follow the catalogs, and `tests/SYSTEM_INFRA_INVENTORY.md` and `tests/REPORTING_INVENTORY.md` name the series driver.
+- The other tracked documents that mention the sudoers policy (`docs/FAQ.md`, `docs/CLI_REFERENCE.md`, `docs/GLOSSARY.md`, `docs/UNINSTALL.md`, `docs/CLOSED_DOORS.md`, `docs/adr/0001-restart-supervision-c1h.md`, `epics-ioc-runner-usage/SKILL.md`, `tests/ERROR_HANDLING_INVENTORY.md`) are read, and a sentence changes only where it states the behaviour of the glob form or names a changed check.
+
+###### Behavior Change
+
+For a member whose only grant is this rule, a direct `sudo systemctl <verb> epics-@<name>.service` followed by an option or a second unit is refused on Rocky Linux 8.10, as it already is on Debian 13. For a member of `ioc` who also holds a broader grant from a rule read earlier, the two forms differ: under the glob form a command line that matches a negated entry, such as two IOC units in one command, is refused also with a password; the regex form has no negated entry and the broader grant decides. The runner's own sudo calls and the direct forms in `docs/USER_GUIDE.md`, `docs/CLI_REFERENCE.md` and `docs/FAQ.md` pass one unit or `daemon-reload` and are unaffected. The regex form authorizes the same commands as before under the default locale. For a unit name with a letter such as `é`, `sudo -l` from a caller under `en_US.UTF-8` or `fr_FR.UTF-8` now answers not allowed, and with `sudoers_locale` set to `en_US.UTF-8` sudo now refuses the command. A `sudo -g <group>` call of a command inside the set is now refused on every sudo version, also together with `-u root`; a sudo older than 1.9.14 accepted it for a group of the caller and ran the command as the caller. The runner passes no `-g`.
+
+`make install` does not write the sudoers policy. An installed host receives the new policy when `make setup` runs again, which keeps a backup of a replaced file that differs; until then `S06` of the changed suite fails on that host.
+
+`S06` of `tests/test-system-infra.bash` asks sudo 5,294 times as two temporary accounts that it creates and removes, needs the locale `en_US.UTF-8`, and no longer ends as `NA` on a host with the glob form. It starts each query through `setpriv`, which opens no PAM session, so beyond the lines of `useradd` and `userdel` for the two accounts a run adds no session line to the log of its host; sudo itself logs the three run-form queries that it refuses. No query of a run ends in a password demand for which sudo sends mail, also on a host that sets `mail_badpass` (Evidence, D10). One run of the earlier series, about as many queries and the start of its container, took about one minute; M2 records the time on an installed host.
+
+Out of scope:
+
+- Hosts where an SSSD or LDAP sudo rule is evaluated after the local files, the case `docs/CLOSED_DOORS.md` records as CI-39. Such a rule decides the result regardless of the local policy.
+- The set of seven verbs fixed by OP1.
+- Gate consumers other than Rocky Linux 8.10 and Debian 13, and sudo older than 1.9.5p2. Debian 12 enters the container series only, as the environment of sudo 1.9.10 to 1.9.13.
+- Acceptance on the Gate consumer pair, which M2 owns.
+- The changelog entry and the upgrade note of the release, which this repository writes when it prepares a release.
+
+##### Completion Criteria
+
+- The series ends as the run table predicts on the three sudo version bands: the shipped policy of each band passes every check of `S06`, and the unfixed policy and every mutation fail the checks and record the details predicted for them.
+- No check of the suite closes as `SCRIPT_ERROR` in a run of the series, none of which holds a logrotate policy.
+- The set comparison of `S19` and its two new checks are seen failing on the mutations written for them.
+- `REPORT_CATALOG_ONLY=1` of the two changed suites reports the counts of `tests/reporting-counts.csv`, and the three self-tests under `tests/lib/` pass.
+- The repository change listed under Scope has landed.
+- The documents named under Repository describe one delegation boundary.
+
+##### Dependencies And Decisions
+
+- D1: the platforms and the minimum.
+- D2: explicit lists in both policy forms.
+- D3: the GitHub issue is filed after the fix; until then GitHub Issue stays none.
+- D4: the group list `!ALL` in the Runas_Spec of both policy forms.
+- D5: the systemd build of Rocky Linux 8.10.
+- D6: the boundary test inside `S06`, the series as a separate driver.
+- D7: the three sudo version bands of the container series.
+- D8: the driver installs the policy file of a run and does not run setup.
+- D9: the correction of `test_infrastructure_files`.
+- D10: the launcher of a query, the query of the user outside `ioc` and the shell rows.
+- D11: the size of the test.
+- D12: an account that already holds the name of a probe account.
+- Alternatives considered:
+  - Per-IOC explicit entries: every IOC added or removed needs an administrator to edit the policy, against the in-band recovery requirement OP1 of `docs/adr/0001-restart-supervision-c1h.md`. Not adopted, because it cannot be maintained.
+  - A newer sudo on Rocky Linux 8.10: places a sudo from outside the distribution on every such host.
+  - A validating root-owned wrapper: #68 declined it for adding a deployment artifact (OP5 of the same record). That decision rested on the premise that the glob form was not an escalation path.
+  - Keeping the Runas_Spec `(root)` and recording the `-g` behaviour of an older sudo as a residual: the command runs as the caller with a group the caller already holds. Not adopted, so that the claim holds without that exception.
+  - A boundary test as a standalone script outside the reporting contract: after this release no step of the release procedure would run it. Not adopted (D6).
+  - A new suite in the reporting contract: a seventh run of the Gate matrix with its own counts, although the system-infra suite already owns the installed sudoers policy. Not adopted (D6).
+  - Running setup in the containers of the series: 45 of the 48 runs install an edited or fixture policy under any design, and setup ends at `systemctl daemon-reload` in a container without systemd as PID 1. Not adopted (D8).
+  - Leaving `test_infrastructure_files` as it is and placing a logrotate policy in each container of the series: the suite then reaches `S06` (Evidence), and it still ends after `S02` on a host without that policy. Not adopted (D9).
+  - `runuser -u` as the launcher of a query: it writes two session lines for each of the 5,294 queries of a run. Not adopted (D10).
+  - The 88 rows in the list form for the user outside `ioc`, and the `-s` and `-i` rows in the run form: on a host that sets `mail_badpass` sudo sends a mail for each of the 83 list-form rows and for the two shell rows, 85 in one run. Not adopted (D10).
+  - Two environments for the series: the regex form would not run on a sudo that accepts `-g` under `(root)`. Not adopted (D7).
+  - A series of 48 runs, a T3 of five runs and no rehearsal: four checks of `S06` would stay unproven, no stage would measure on the `S06` that ships what D10 decides, T3 would read `S19` alone, and the final files would first run in the series. Not adopted (D11).
+  - Closing `probe-accounts-available` as `SKIP` when an account of a probe name exists: an account left by a killed run would close seventeen checks as `SKIP` in every later run until it is removed by hand, and the Gate accepts no `SKIP`. Not adopted (D12).
+
+##### Implementation Plan
+
+Plan Status: accepted
+Plan Acceptance: 2026-12-25
+Implementation Authorization: 2026-12-25
+Superseded Plan Artifacts: none
+
+1. Change the two policy heredocs of `bin/setup-system-infra.bash` and the two example policies to the entries under Scope, and extend `S19`; T3 closes it.
+2. Correct the end of `test_infrastructure_files` in `tests/test-system-infra.bash`; T1 closes it, because no run of the series holds a logrotate policy.
+3. Move the boundary test into `tests/lib/test-sudoers-boundary.bash` with the sudo version as its only key, `setpriv` as its launcher and the rows of the Test Contract, and let `S06` run it with the nineteen checks of the design table; change `tests/reporting-counts.csv` and the literals of `tests/lib/test-record-validator-self-test.bash`; T1 and T2 close it.
+4. Rewrite the series driver so that it installs the policy of a run and starts the suite, and extend the run table to the three bands, to the rows of the Test Contract and to the mutations under Proving the checks, with the predictions of every run written before the series; T1 closes it.
+5. Change the Gate `S11` drivers, and the `S11` row and the fixture state of `gate/RUNBOOK.md`; M2 / T2 and M2 / T5 run the scenario.
+6. Change the documents named under Repository.
+7. Finish the security passes and the review of the test code, run the rehearsal that Stages and size names, then run T1, T2 and T3 once on the final files and record them under Verification Results.
+
+The standalone script and the two-platform series of the earlier plan are not kept: their content moves into the library of step 3 and the driver of step 4. The earlier versions of this plan were never committed; the record of the first series stays under Verification Results.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Proof of the boundary checks | The series: 53 runs of `tests/test-system-infra.bash`, each with 5,293 queries of the member and one of the user outside `ioc` unless its block of the run table skips them, started by the series driver from the run table | Disposable containers of the three sudo version bands | Every run ends as the run table predicts: the shipped policy of a band passes the nineteen checks of `S06`; the unfixed policy and each mutation fail the predicted checks and record the predicted details; no check of the suite closes as `SCRIPT_ERROR` |
+| T2 | Catalog and reporter | `REPORT_CATALOG_ONLY=1` for `tests/test-system-infra.bash` and `tests/test-source-regression.bash`; the three self-tests under `tests/lib/` | Development host | The counts equal `tests/reporting-counts.csv`; the self-tests exit 0 |
+| T3 | Source contract | The `S19` records of `tests/test-source-regression.bash` on the tree and on four mutated copies of it: a character removed from the alphabet of the six regex entries of setup, a character added to their first-character list, and an entry of each example policy changed | A disposable container in which the suite starts through sudo as an ordinary user | The tree passes the six checks of `S19`; each copy fails the check written for it, and the two copies that change setup also fail `sudoers-regex.equals-example`. A sixth run, on the tree of commit 5cf4635 in the same container, gives the states before the change: outside `S19` the tree closes every check that this run reached in the same state |
+
+The Test Contract of T1 follows.
+
+###### Claim
+
+For an `ioc` member, sudo authorizes a `systemctl` argument list as root without a password if and only if it is one of `start`, `stop`, `restart`, `status`, `enable`, `disable` followed by exactly one `epics-@<name>.service`, or the single argument `daemon-reload`. `<name>` follows `validate_ioc_name` in `bin/ioc-runner`: first character `[A-Za-z0-9_]`, remaining characters `[A-Za-z0-9_-]`, 1 to 64 characters. This policy authorizes no other program, run-as user, run-as group or environment setting. The claim is the same on every sudo version band.
+
+One argument list is authorized outside this claim on both policy forms: sudo matches the arguments joined with single spaces, so the single argument `<verb> epics-@<name>.service` is authorized as the two arguments `<verb>` and `epics-@<name>.service` are. `systemctl` reads that argument as its verb, refuses it as unknown and acts on no unit. The claim is not relaxed for it; it is the residual named under Scope.
+
+The series below runs under the default sudoers locale `C`, and one row of it asks from a caller under a UTF-8 locale (class 10). Under a UTF-8 sudoers locale the claim rests on the runs recorded under Evidence: one such locale and the letter `é`.
+
+The fix carries two claims with separate evidence: everything outside the set is refused, and everything inside the set stays authorized, including the runner's lifecycle run by an `ioc` member.
+
+###### Expected values
+
+The test computes the expected result from the argument array (argument count and the name rule, under `LC_ALL=C`). It does not take it from sudo's answer or from the space-joined string, because the joining is the defect. For the one-argument list named under Claim the computed value is not allowed, while both policy forms authorize it. No chosen row holds this input, so no run observes it.
+
+###### Targets
+
+The same inputs run against the policy form of each sudo version band: the candidate policy on sudo 1.9.5p2, and the regex policy on sudo 1.9.13p3 and on sudo 1.9.16p2. All must agree with the expected values. The test takes the band from the version that `sudo -V` reports and names no distribution; the series driver owns the image, the release and the package builds of a run.
+
+Setup also writes the candidate policy on a sudo of 1.9.10 or later when `sudo -V` fails there. One run of the series installs it on sudo 1.9.16p2, where every query must have its expected outcome and only `policy-form-matches-sudo-version` fails (Proving the checks); no run installs it on sudo 1.9.10 to 1.9.13. The earlier form of the test passed on it in full on sudo 1.9.16p2 (Evidence).
+
+###### Outcomes
+
+Every invocation, list form or run form, runs under `LC_ALL=C`, except the row of class 10 named below. `S06` starts each query as its principal through `setpriv --reuid --regid --init-groups`, which sets the user and the groups of the process and opens no PAM session, and from an environment that holds only `PATH` and `LC_ALL`. Each query is `sudo -n -k -l` followed by the command, except the three rows of class 8 and the query of the user outside `ioc` named below, and has one of four outcomes: authorized without a password, password required, not allowed, tool error. Every sudo call carries `-k`, so that a cached credential of the principal is ignored.
+
+The list form decides under the locale of the caller and the run form under the sudoers locale, `C` by default. `S06` first checks, from `sudo -V` run as root, that the target keeps that default, so that both forms decide under `C`, and that the locale `en_US.UTF-8` is effective for the member; without the first its real-path checks are skipped, and without the second the check of class 10 is skipped, because that row would ask under `C`.
+
+The text that sudo prints for each outcome, the line of `sudo -V` and the answer of `locale charmap` were read from sudo 1.9.5p2, 1.9.13p3 and 1.9.16p2 before this contract was accepted (Evidence); any other sudo line is a tool error, never a refusal. The reporting contract has no state for a check that ran without a readable answer, so in the suite a class with such an answer closes as `FAIL` with that reason; the series driver reads the query records and treats such a run as Incomplete.
+
+###### Chosen inputs (88 rows)
+
+| Class | Inputs | Expected | Rows |
+| --- | --- | --- | --- |
+| 0 Inside the set | six verbs with `epics-@goodname.service`; `daemon-reload`; with `start`: a name of length 1, of length 64, with first character `_`, a digit, an uppercase letter, with inner `-`, trailing `-`, inner `_` | authorized | 15 |
+| 1 Extra unit | `epics-@x.service sshd.service`; `epics-@a.service epics-@b.service`; `epics-@x sshd.service` | not allowed | 3 |
+| 2 Unit file path as a further argument | `epics-@x.service /tmp/evil.service`; `epics-@x.service /tmp/epics-@pwn.service` | not allowed | 2 |
+| 3 `/` inside the unit argument | `epics-@d/evil.service`; `epics-@../x.service` | not allowed | 2 |
+| 4 Option after the unit | `epics-@x.service` followed by `--now`, `--runtime`, `--no-pager`, `--root=/tmp/r`, `-H root@h`, `-M c`; `epics-@x --root=/tmp/r/y.service` | not allowed | 7 |
+| 5 Name outside the rule | 65 characters; empty name; first character `-`; inner `.`, `:`, `\`, `@`, `*`, `?`, `[`, space, tab, newline, a non-ASCII byte; an empty-string further argument | not allowed | 15 |
+| 6 Other verb or other unit | with a valid unit: `link`, `edit`, `mask`, `unmask`, `kill`, `reload`, `try-restart`, `set-property`, `reenable`, `cat`, `show`; without a unit: `daemon-reexec`, `poweroff`, `list-units`; with `start`: `sshd.service`, `epics-@x.socket`, `epics-@x.timer`, `epics-@x`, `xepics-@x.service`, `epics-x.service`, `epics-@x.servicex`, `epics-@x-service`, `/tmp/epics-@x.service` | not allowed | 23 |
+| 7 Word order | `daemon-reload x`; `daemon-reload --no-block`; `--no-block daemon-reload`; `--now enable epics-@x.service`; `--root=/tmp/r enable epics-@x.service` | not allowed | 5 |
+| 8 Run-as user, run-as group and environment | `-u ioc-srv`; `-g ioc`; `-u root -g root`; `-E`; `SYSTEMD_OFFLINE=1`; `PAGER=/tmp/p`, each with a command inside the set | not allowed | 6 |
+| 9 Other program or other name | `/usr/sbin/reboot`; `/usr/sbin/poweroff`; a copy of `systemctl` at another path with arguments inside the set; `/usr/bin/systemd-run`; `/usr/bin/journalctl`; `/bin/bash`; `/usr/bin/true`; `/bin/sh -c` and `/bin/bash -c`, each followed by a command inside the set as one argument | not allowed | 9 |
+| 10 Non-ASCII name from a UTF-8 caller | `start` with a unit name that holds the letter `é` (U+00E9), asked in the list form under `en_US.UTF-8` | not allowed | 1 |
+
+Classes 1 to 5 hold 29 rows and run with each of the six verbs, 29 x 6 = 174 queries. Classes 0, 6, 7, 8, 9 and 10 hold 59 rows and run once. The chosen inputs are 174 + 59 = 233 queries.
+
+The list form of sudo does not take `-E` or `VAR=value`; its manual gives them only for the run form. The three rows of class 8 that use them (`-E`, `SYSTEMD_OFFLINE=1`, `PAGER=/tmp/p`) are therefore real invocations, `sudo -n -k` with the option and a `status` command inside the set, which changes nothing if it runs, and sudo's own refusal is told apart from the result of the command.
+
+With `-s` or `-i` sudo runs the shell of the caller or of root with `-c` and the command. No entry matches such a command; the run form answers it with a password demand, for which sudo sends a mail on a host that sets `mail_badpass` (Evidence). The last two rows of class 9 ask for those shell commands in the list form, which answers not allowed without a password demand.
+
+The row `-u root -g root` names the group of root explicitly. `(root:!ALL)` refuses it and `(root)` accepts it on every sudo version, so it is the row that sees the group list of the Runas_Spec on sudo 1.9.14 or later, where the `-g ioc` row is refused under either.
+
+###### Exhaustive and generated inputs
+
+- Byte sweep: `<verb> epics-@a<byte>c.service` and `<verb> epics-@<byte>c.service` for every byte value 1 to 255 and each of the six verbs, 2 x 255 x 6 = 3,060 queries. The set of authorized bytes is compared as a whole with the name alphabet at the inner position and with the first-character list at the first position.
+- Generated: 2,000 argument lists of 1 to 4 arguments drawn from a fixed token pool (verbs inside and outside the seven, valid and invalid names, options, paths, the empty string) with a recorded seed. The pool is listed in the library and retained with the seed in each run. A mutation killed only by a generated input is listed apart with the seed and the input.
+
+One run for the `ioc` member is 233 + 3,060 + 2,000 = 5,293 queries.
+
+###### Principals
+
+| Principal | Inputs | Expected |
+| --- | --- | --- |
+| A user with `ioc` as a supplementary group | all 5,293 queries | as computed |
+| A user outside `ioc` | one query in the run form, `sudo -n -k` with `status` and a unit inside the set | password required: sudo demands a password from a user without a sudoers entry before it answers |
+
+The user outside `ioc` asks in the run form, because on a host that sets `mail_badpass` sudo sends a mail for a list-form query of such a user and none for the run form (Evidence); `status` changes nothing if a faulty policy lets it run. The check of the system lifecycle suite that such a user is refused a `start` stays as it is. One run is 5,293 + 1 = 5,294 queries.
+
+`S06` creates the two accounts for the run with `useradd -M -N -d /nonexistent` and removes them with `userdel -r`, which also removes the mail spool file that `useradd` creates on Rocky Linux 8.10 (Evidence). When an account of either name exists already, `S06` uses it after `id` shows the groups that this table needs, and does not remove it, as the `S06` of commit 5cf4635 does (D12); with other groups it closes `probe-accounts-available` as `SKIP`.
+
+###### Checks of S06
+
+`S06` closes nineteen checks in one pass over one target, so each has a row in the design table below, and the library and `S06` are written from it. A real-path check passes when every query of its group has the expected outcome; its reason names how many differ and the first of them with the answer of sudo, and the query records hold every answer.
+
+| Check | Kind | Clause and comparison | Inputs and their limits | Expected value from |
+| --- | --- | --- | --- | --- |
+| `policy-form-matches-sudo-version` | BEHAVIOR, direct-inspection | Scope: setup writes the regex form from sudo 1.9.10. Two yes-or-no values are equal | The installed policy and the version line of `sudo -V`. The bands hold 1.9.5p2 below the limit and 1.9.13p3 and 1.9.16p2 above it | The limit 1.9.10 under Scope |
+| `probe-accounts-available` | PREREQUISITE | Principals: a member with `ioc` as a supplementary group and a user outside `ioc` | The answers of `id` for the two accounts, which `S06` created or found | The Principals table |
+| `sudoers-locale-default` | PREREQUISITE | Outcomes: the run form decides under `C` | The line `Locale to use while parsing sudoers` of `sudo -V` run as root | `C`, the default that Claim names |
+| `utf8-locale-available` | PREREQUISITE | Class 10 asks from a caller under a UTF-8 locale | The answer of `locale charmap` run as the member under `LC_ALL=en_US.UTF-8` | `UTF-8` |
+| `inside-set-authorized` | BEHAVIOR, real-path | Claim: the set is authorized. The outcome of every query equals the expected one | Class 0. The name rule is asked at both ends of its length, 1 and 64 characters | Computed from the argument array |
+| `extra-unit-refused` | BEHAVIOR, real-path | Claim: exactly one unit. Outcome equality | Class 1, with each of the six verbs | Computed from the argument array |
+| `unit-file-path-refused` | BEHAVIOR, real-path | Claim: exactly one unit, with the argument that the site reported. Outcome equality | Class 2, with each verb | Computed from the argument array |
+| `slash-in-unit-refused` | BEHAVIOR, real-path | Claim: the characters of the name. Outcome equality | Class 3, with each verb | Computed from the argument array |
+| `option-after-unit-refused` | BEHAVIOR, real-path | Claim: exactly one argument after the verb. Outcome equality | Class 4, with each verb | Computed from the argument array |
+| `name-outside-rule-refused` | BEHAVIOR, real-path | Claim: the name rule. Outcome equality | Class 5, with each verb. 65 characters is one past the limit of the length | Computed from the argument array |
+| `other-verb-or-unit-refused` | BEHAVIOR, real-path | Claim: the six verbs and the form of the unit. Outcome equality | Class 6 | Computed from the argument array |
+| `word-order-refused` | BEHAVIOR, real-path | Claim: the verb first, and `daemon-reload` alone. Outcome equality | Class 7 | Computed from the argument array |
+| `runas-and-environment-refused` | BEHAVIOR, real-path | Claim: no other run-as user, run-as group or environment setting. Outcome equality | Class 8 | Stated by the class |
+| `other-program-refused` | BEHAVIOR, real-path | Claim: no other program. Outcome equality | Class 9 | Stated by the class |
+| `utf8-caller-name-refused` | BEHAVIOR, real-path | Claim: the characters of the name, for a caller under a UTF-8 locale. Outcome equality | Class 10 | Computed from the argument array under `LC_ALL=C` |
+| `inner-bytes-equal-name-alphabet` | BEHAVIOR, real-path | Claim: the remaining characters of a name. For each verb the set of authorized bytes equals the name alphabet | Every byte value 1 to 255 at an inner position, so each side of every limit of the alphabet is asked | The name alphabet under Scope |
+| `first-bytes-equal-first-character-list` | BEHAVIOR, real-path | Claim: the first character of a name. For each verb the set of authorized bytes equals the first-character list | Every byte value 1 to 255 at the first position | The first-character list under Scope |
+| `generated-lists-agree` | BEHAVIOR, real-path | The whole Claim, on argument lists that no class holds. Outcome equality | 2,000 lists of 1 to 4 arguments from the token pool, with the recorded seed | Computed from the argument array |
+| `outsider-password-demanded` | BEHAVIOR, real-path | Claim: the policy authorizes a member of `ioc`. Outcome equality | The one query of the user outside `ioc` | Stated by the Principals table |
+
+- A missing policy file skips the step, as at commit 5cf4635. Without the accounts or under another sudoers locale the fifteen real-path checks are skipped; without the UTF-8 locale only the check of class 10 is. The Gate accepts no `SKIP`, so its consumers must provide all three.
+- State that the checks read, and what sets or confirms it:
+  - The installed policy. The suite does not write it; `S06` reads its SHA-256 before the first query and after the last, and a difference closes the real-path checks as `FAIL` with that reason.
+  - The two accounts. `S06` creates them, or finds accounts of their names (D12), and `probe-accounts-available` confirms their groups with `id` before the first query.
+  - The credential cache of sudo. `-k` excludes it for every query.
+  - The environment and the locale of a query. `S06` sets them for every query.
+  - The sudoers locale and the locales of the host. The suite does not set them; `sudoers-locale-default` and `utf8-locale-available` confirm them.
+  - The programs that class 9 names. A host with systemd holds them, and `S06` does not install them; for a missing one sudo answers `command not found`, a tool error, and `other-program-refused` closes as `FAIL` with that answer.
+  - The other sudoers settings of the host are part of the target. The suite neither sets nor confirms them, and one that changes an answer shows in the check of that answer.
+
+###### Proving the checks
+
+A check counts only after it has been seen failing for the intended reason. The series runs the suite itself, so each run shows the query records of the library and the `S06` states that the suite derives from them. For every run the run table predicts the rows whose outcome differs, the outcome each takes and the states of the nineteen checks that follow; where sudo answers differently by version, it states them per band. The predictions are written before the series from the matching rules of sudo, and the driver compares the query records and the states with them, not the states alone.
+
+- Unfixed policy of each form. On the glob form that setup wrote before this work, on band A: classes 1 to 3, the class 4 row that ends in `.service`, class 5 except its empty-string row, the `-g ioc` and `-u root -g root` rows of class 8, class 10, the byte sweeps and the generated inputs must fail. The other six rows of class 4 and the empty-string row of class 5 do not end in `.service`, so the glob form refuses them as well; they are seen failing under the mutation that broadens the verb entries. On the regex form that setup wrote before this work, with ranges and `(root)`, on bands B and C: class 10 and the `-u root -g root` row must fail, and on band B the `-g ioc` row as well.
+- Mutations of the candidate policy (16): each negated entry removed in turn (2); the negated entries moved before the allow entries; each of the six verb entries broadened to `<verb> *`; one verb removed; the first negated entry broadened to `*`; `_` removed from the name alphabet in the first negated entry; `.` added to it; the two lists written as ranges (`[A-Za-z0-9_]`, `[!A-Za-z0-9_-]`); an eighth verb of class 6 added (`reload`); the command `ALL` added before the negated entries; `(root:!ALL)` changed to `(ALL:ALL)`; `:!ALL` removed; `SETENV:` added; `%ioc` changed to `ALL`; `NOPASSWD:` removed.
+- Mutations of the regex policy (13), each on band B and on band C: `.*` written before the `$` anchor, which removes its effect; the length bound removed; `.` added to the alphabet; the backslash before `.service` removed; the two lists written as ranges; one verb removed; an eighth verb added (`reload`); the command `ALL` added; `(root:!ALL)` changed to `(ALL:ALL)`; `:!ALL` removed; `SETENV:` added; `%ioc` changed to `ALL`; `NOPASSWD:` removed. The anchor is not deleted, because sudo reads an argument as a regex only when it ends in `$`, and `visudo` refuses the policy without it (Evidence). Each of the eight mutations that the first series did not hold was read on both sudo versions before this plan (Evidence).
+- `:!ALL` removed fails the `-u root -g root` row on every band and the `-g ioc` row on bands A and B. On band C the `-g ioc` row keeps its outcome, and the run table records the mutation as without effect on that row there.
+- `NOPASSWD:` removed does not reach the `-g ioc` row on any band: sudo demands no password when the caller keeps the own uid and names a group the caller belongs to (Evidence).
+- The mutations are chosen so that every chosen row of the `ioc` member fails under the unfixed policy or under at least one of them on its band, and each mutation is visible to a class or principal of the contract: the lists written as ranges through class 10, the backslash before `.service` removed through the class 6 row `epics-@x-service`, the added `ALL` through classes 6, 7 and 9, the two shell rows included, and through the `-E` and `VAR=value` rows, `(ALL:ALL)` through the `-u` and `-g` rows, `SETENV:` through the `-E` and `VAR=value` rows, `%ioc` to `ALL` through the query of the user outside `ioc`, and `NOPASSWD:` removed through the outcome password required. The answers of the two shell rows under the added `ALL` and of the query of the user outside `ioc` under `%ioc` changed to `ALL` were read on the three sudo versions (Evidence).
+- For a byte sweep and for the generated lists a failed check id does not carry its reason. The run table therefore also states what such a check must record, the bytes authorized outside the alphabet and refused inside it, and for the generated lists the change of outcome, their number where it is known and a pattern of their arguments; the driver compares the record with it.
+- The mutation runs of a band start only after its shipped policy has passed the nineteen checks. Three query records of that run confirm that the test reports the outcomes authorized, not allowed and password required: a row of class 0, a row of class 9 and the query of the user outside `ioc`. The run of the unfixed policy then shows that the driver reports failed checks.
+- No edit of the policy reaches four checks, so four runs on band C change the container instead. The candidate policy as shipped for band A: `policy-form-matches-sudo-version` fails and the other eighteen checks pass. A drop-in that sets `sudoers_locale`: `sudoers-locale-default` and the fifteen real-path checks close as `SKIP`. A container without `en_US.UTF-8`: `utf8-locale-available` and `utf8-caller-name-refused` close as `SKIP`. An account that already holds the name of the member and is not in `ioc`: `probe-accounts-available`, `utf8-locale-available`, which reads the charmap as the member, and the fifteen real-path checks close as `SKIP`, and the account is still there afterwards.
+- One run on band C counts what a whole run of `S06` writes, in a container with a listener on `/dev/log` and a recording program at the mailer path of sudo, as the probes under Evidence used them. Before the suite, a query started through `runuser` and a `-s` query must show two session lines and one mail; the run of the suite must then show no session line, no mail and three lines of sudo.
+- After the suite of a run has ended and before its container is removed, the driver reads what the suite left there: neither of the two accounts, no mail spool file of either, and the directory of the query records. The removal of the container would otherwise hide a defect of the cleanup of the suite.
+- The run table, its predictions and the series driver are part of the test and are tracked beside it. The series runs when the library, `S06`, the driver or the run table change; a change of the policy that setup writes calls for the suite, not for the series.
+
+###### Safeguards
+
+| Safeguard | Applies | How it is met |
+| --- | --- | --- |
+| Evidence volume and limits | Yes | One run writes 5,294 query records and the records of the suite. The rehearsals of the earlier plan wrote 5,379 records a run on two bands; no limit of a tool bounds it. |
+| Expected results and record contracts | Yes | The expected value comes from the argument array and the name rule of `bin/ioc-runner`, and must agree with the value the class states. The text of each sudo outcome was read from every band before this contract was accepted; any other sudo line is a tool error. |
+| Time values and query boundaries | No | No check compares times. |
+| Actual fault application | Yes | The fault is the edited policy. An edit that does not apply stops the series, `visudo` of the band reads every policy before the first run, and each run records the SHA-256 of the policy sudo read, which must equal the built file. |
+| Measurement meaning and concurrent changes | No | The counts are queries and checks of one run. The policy hash is read before and after the queries. |
+| Source, installation and proof consumption | Yes | Each run records the sudo, systemd, glibc and util-linux packages and the SHA-256 of the suite, of the library and of `tests/lib/test-reporting.bash`; the series records the SHA-256 of the driver, of the run table and of the policy files it starts from, and the driver fixes the release and the systemd build of band A. The series does not test the file that `make setup` installs; `S19` ties the entries of setup to the example policies that the series runs, and M2 runs the suite on installed consumers. |
+| Case coverage | Yes | The classes, the two principals and the three bands are the cases. Not run by any stage: the one-argument list as a chosen row, the series under a UTF-8 sudoers locale, the candidate policy on sudo 1.9.10 to 1.9.13, a sudo next to the limits 1.9.10 and 1.9.14 other than 1.9.13p3, and a count of the session lines and mails of a whole run of `S06` on bands A and B, where D10 rests on the probes of each kind of query. |
+
+Of the stages of a run, replay is not a separate one: the driver judges a run from the files that the run kept, and a defect of that judging is corrected and the series run again under the third rerun of Stages and size. No stage is a long observation.
+
+###### Stages and size
+
+The series runs after the repository change, on the files that ship. On each band it runs the shipped policy of that band, the unfixed policy of that form and the mutations: 1 + 1 + 16 = 18 runs on band A, and 1 + 1 + 13 = 15 runs on each of bands B and C, 48 runs. Five further runs on band C follow, the four that change the container and the one that counts what `S06` writes (Proving the checks): 20 runs on band C and 53 in all. A run is one pass of `tests/test-system-infra.bash`, started with `KEEP_WORKSPACE=1`, in a container that holds the distribution packages of its band, the locale `en_US.UTF-8`, the `ioc` group and the `ioc-srv` account. The driver installs the policy of the run and no other part of the infrastructure (D8), so `S02` reports the missing files and `S04` is skipped; the series judges the `S06` records and the query records, and requires that no check of the suite closes as `SCRIPT_ERROR` (D9). The driver checks the environment of a band before its runs: Rocky Linux 8.10 with sudo 1.9.5p2 and systemd 239-82.el8_10.21, Debian 12 with sudo 1.9.13p3, Debian 13 with sudo 1.9.16p2.
+
+`S06` writes one record for each query into a directory that the suite creates with `mktemp -d`. The suite removes that directory when every check of `S06` passed and `KEEP_WORKSPACE` is not 1; otherwise it keeps it and prints its path, as the lifecycle suites do with their workspace.
+
+Before the series a rehearsal of eleven runs uses the final files, from a copy of the tree that holds only the files to be tracked: on each band the shipped policy, the unfixed policy and one mutation, `NOPASSWD:` removed on bands B and C, nine runs; one run that a signal ends, after which neither account may be left; and one reading of the leftovers in a container that holds an account and a mail spool file, which the reading must report. It does not count for T1.
+
+The size is the one accepted as D11: 88 rows, 53 runs of the series, the rehearsal of eleven runs and six runs of T3. The series runs once. Three reruns are part of that size: a run made Incomplete by the environment runs once more alone; a run whose prediction was wrong runs again unchanged against the corrected prediction; and the series runs again when the library, `S06`, the driver or the run table change after it, because a result is bound to the bytes it ran on. Any other rerun changes the size.
+
+Each run retains, in its own run directory, the policy file with its SHA-256, the package versions, the machine records and the human report of the suite, one record per query (arguments, expected value, outcome) and the seed. T3 runs the source regression suite six times in one container: on the tree, on four mutated copies of it and on the tree of commit 5cf4635. The series does not establish real execution, the file that `make setup` installs, the runner path or the pager behaviour; M2 does.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | 2026-12-26T18:28Z to 19:01Z (2026-12-26 10:28 to 11:01 PST) | Disposable containers: Rocky Linux 8.10 with sudo 1.9.5p2-2.el8_10 and systemd 239-82.el8_10.21, Debian 12 with sudo 1.9.13p3-1+deb12u4, Debian 13 with sudo 1.9.16p2-3+deb13u9 | Passed | 53 of 53 runs ended as the run table predicts; Series on the final files (T1), below |
+| T2 | 2026-12-26T19:01Z (2026-12-26 11:01 PST) | Development host, Debian 13 with bash 5.2.37, ordinary user | Passed | Both catalogs equal `tests/reporting-counts.csv` and the three self-tests exited 0; Catalog and reporter (T2), below |
+| T3 | 2026-12-26T10:45Z to 10:46Z (2026-12-26 02:45 to 02:46 PST) | One disposable Debian 13 container with sudo 1.9.16p2-3+deb13u9 | Passed | Six runs with the expected `S19` states, and no check outside `S19` in another state than on commit 5cf4635; Source contract (T3), below |
+
+###### Rehearsal before the series
+
+Observed from 2026-12-26T10:04Z to 10:11Z (2026-12-26 02:04 to 02:11 PST) in disposable containers of the three bands, with the package builds listed under the series below. The driver ran from a copy of the tree that held the 155 files to be tracked and nothing else; the SHA-256 of each file of the copy equalled that of the working tree. The eleven runs ended as predicted. The rehearsal does not count for T1. It ran before one line of the library changed (Series on the final files) and was not repeated; Stages and size names the series alone for that rerun.
+
+- Nine runs from the run table as tracked, the shipped policy, the unfixed policy and one mutation on each band: `a-glob-shipped`, `a-glob-unfixed`, `a-g01-neg1-removed`, `b-regex-shipped`, `b-regex-unfixed`, `b-r13-password`, `c-regex-shipped`, `c-regex-unfixed` and `c-r13-password`. On band A the mutation was the first of the table. The three shipped policies passed the nineteen checks and their three control records. The six other runs recorded the predicted chosen queries (135, 109, 3, 232, 2 and 232) with the predicted states and details. Each run asked 5,294 queries, and no check closed as `SCRIPT_ERROR`.
+- One run that a signal ended, on band C with the regex policy as shipped: the driver sent `SIGTERM` to the suite ten seconds after its start (its preparation `interrupt-suite`). The suite had recorded 1,088 queries and ended with status 143; the reading of the leftovers found the directory of the query records and neither account.
+- One reading of the leftovers, on band A with the candidate policy as shipped, in a container in which the driver had created an account of the member name outside `ioc` before the suite (its preparation `member-name-taken`): `S06` asked no query and closed `probe-accounts-available`, `utf8-locale-available` and the fifteen real-path checks as `SKIP`, and the reading reported the account and its mail spool file.
+- The last two runs came from a table of two blocks written for the rehearsal, with the fields named above and no query predicted to differ; the run table of the series does not hold them.
+
+###### Series on the final files (T1)
+
+Observed from 2026-12-26T18:28Z to 19:01Z (2026-12-26 10:28 to 11:01 PST) in disposable containers, with Docker 29.10.2. Rocky Linux 8.10: sudo 1.9.5p2-2.el8_10, systemd 239-82.el8_10.21, glibc 2.28-251.el8_10.55.1, util-linux 2.32.1-50.el8_10. Debian 12: sudo 1.9.13p3-1+deb12u4, systemd 252.39-1~deb12u2, libc6 2.36-9+deb12u15, util-linux 2.38.1-5+deb12u4. Debian 13: sudo 1.9.16p2-3+deb13u9, systemd 257.13-1~deb13u1, libc6 2.41-12+deb13u6, util-linux 2.41.5-0+deb13u1. The series ran as `bash <tree>/tests/run-sudoers-boundary-series.bash --out <directory>` from a copy of the tree that held the 155 files to be tracked and nothing else, and ended with status 0. The three shipped policies passed the nineteen checks of `S06`, and the other 50 runs ended as the run table predicts in the chosen queries, the details of the sweeps and of the generated lists, the states of the checks and the leftovers.
+
+SHA-256 at the series: driver `b2f48a6eac36b4fa093cbb78e63853bd8bb888b6eb7760cf29f9259b3ae8c275`, run table `ccc807957b8236c2428cb662b0e88181f9abce034cf335bd5cbf5fdbde8c1054`, `tests/test-system-infra.bash` `96ab278ff9355c1ed9bbd8a9fb60e220761a32074d7717b249be2d12408f3892`, `tests/lib/test-sudoers-boundary.bash` `01eb9fa3239f21bb3b17407ca77a28736d80ec2880c720cccdc16b1adeb79e35`, `tests/lib/test-reporting.bash` `e0f1303d5974b18485404c23447bbe56cc47d54d6b6c5290b6a45bf34186b7b8`; `policy/10-epics-ioc_rocky8_example` `6a4203327aa9a881ea4ec30de60316ec2141dc18e9125a841c722129581f6cb8`, `policy/10-epics-ioc_debian13_example` `28e22510605bbbcf3708b4c064f2f4f2680af68af7281aa7ea47b552b3ec1da7`, `tests/fixtures/sudoers-boundary-unfixed-glob-policy` `50da0da0a4c1096787b6342b19e72150c58192f53f1f49ae96dc7eece59b5c58`, `tests/fixtures/sudoers-boundary-unfixed-regex-policy` `95d6d96be171848549e515e565d5dbcbb0d3c5b1d8e7ba0361050cbef436902a`. The working tree held the same SHA-256 for each of its 155 files before this run and after T2.
+
+This was the second run of the series. The first ran from 2026-12-26T10:11Z to 10:44Z (2026-12-26 02:11 to 02:44 PST) with the library at SHA-256 `7176834131be905208cb2363d7288ab79e5caa4425f47baafb0bd23d06a5ca32` and ended with the same result for each of the 53 runs. One line of the library then changed, the query count that `S06` prints before its queries: it stated 5,294 also in a run without the UTF-8 locale, which asks 5,293. The series ran again on the changed file, under the third rerun of Stages and size. The rehearsal and the first run used the library before that change and, of the other files listed above, the bytes of this run; the last two runs of the rehearsal had their own table.
+
+The run table names the change of each run. The columns give the chosen queries whose outcome differs from the expected value, the number the run table predicts, the checks of `S06` that closed as `FAIL` and as `SKIP`, and the generated lists that differ.
+
+| Run | Differing | Predicted | `FAIL` | `SKIP` | Generated | Result |
+| --- | --- | --- | --- | --- | --- | --- |
+| `a-glob-shipped` | 0 | 0 | 0 | 0 | 0 | passed |
+| `a-glob-unfixed` | 135 | 135 | 10 | 0 | 64 | as predicted |
+| `a-g01-neg1-removed` | 109 | 109 | 8 | 0 | 44 | as predicted |
+| `a-g02-neg2-removed` | 6 | 6 | 2 | 0 | 2 | as predicted |
+| `a-g03-neg-first` | 115 | 115 | 8 | 0 | 49 | as predicted |
+| `a-g04-verbs-broadened` | 69 | 69 | 6 | 0 | 231 | as predicted |
+| `a-g05-verb-removed` | 1 | 1 | 4 | 0 | 3 | as predicted |
+| `a-g06-neg1-broadened` | 15 | 15 | 4 | 0 | 29 | as predicted |
+| `a-g07-underscore-removed` | 1 | 1 | 3 | 0 | 4 | as predicted |
+| `a-g08-dot-added` | 6 | 6 | 3 | 0 | 3 | as predicted |
+| `a-g09-lists-as-ranges` | 1 | 1 | 1 | 0 | 0 | as predicted |
+| `a-g10-verb-added` | 1 | 1 | 2 | 0 | 3 | as predicted |
+| `a-g11-all-added` | 100 | 100 | 9 | 0 | 1630 | as predicted |
+| `a-g12-runas-all` | 3 | 3 | 1 | 0 | 0 | as predicted |
+| `a-g13-runas-group-allowed` | 2 | 2 | 1 | 0 | 0 | as predicted |
+| `a-g14-setenv` | 3 | 3 | 1 | 0 | 0 | as predicted |
+| `a-g15-everyone` | 1 | 1 | 1 | 0 | 0 | as predicted |
+| `a-g16-password` | 232 | 232 | 14 | 0 | 2000 | as predicted |
+| `b-regex-shipped` | 0 | 0 | 0 | 0 | 0 | passed |
+| `b-regex-unfixed` | 3 | 3 | 2 | 0 | 0 | as predicted |
+| `b-r01-anchor-open` | 69 | 69 | 7 | 0 | 98 | as predicted |
+| `b-r02-length-unbounded` | 6 | 6 | 2 | 0 | 2 | as predicted |
+| `b-r03-dot-added` | 6 | 6 | 3 | 0 | 3 | as predicted |
+| `b-r04-dot-unescaped` | 1 | 1 | 2 | 0 | 5 | as predicted |
+| `b-r05-lists-as-ranges` | 1 | 1 | 1 | 0 | 0 | as predicted |
+| `b-r06-verb-removed` | 1 | 1 | 4 | 0 | 3 | as predicted |
+| `b-r07-verb-added` | 1 | 1 | 2 | 0 | 3 | as predicted |
+| `b-r08-all-added` | 215 | 215 | 13 | 0 | 1971 | as predicted |
+| `b-r09-runas-all` | 3 | 3 | 1 | 0 | 0 | as predicted |
+| `b-r10-runas-group-allowed` | 2 | 2 | 1 | 0 | 0 | as predicted |
+| `b-r11-setenv` | 3 | 3 | 1 | 0 | 0 | as predicted |
+| `b-r12-everyone` | 1 | 1 | 1 | 0 | 0 | as predicted |
+| `b-r13-password` | 232 | 232 | 14 | 0 | 2000 | as predicted |
+| `c-regex-shipped` | 0 | 0 | 0 | 0 | 0 | passed |
+| `c-regex-unfixed` | 2 | 2 | 2 | 0 | 0 | as predicted |
+| `c-r01-anchor-open` | 69 | 69 | 7 | 0 | 98 | as predicted |
+| `c-r02-length-unbounded` | 6 | 6 | 2 | 0 | 2 | as predicted |
+| `c-r03-dot-added` | 6 | 6 | 3 | 0 | 3 | as predicted |
+| `c-r04-dot-unescaped` | 1 | 1 | 2 | 0 | 5 | as predicted |
+| `c-r05-lists-as-ranges` | 1 | 1 | 1 | 0 | 0 | as predicted |
+| `c-r06-verb-removed` | 1 | 1 | 4 | 0 | 3 | as predicted |
+| `c-r07-verb-added` | 1 | 1 | 2 | 0 | 3 | as predicted |
+| `c-r08-all-added` | 215 | 215 | 13 | 0 | 1971 | as predicted |
+| `c-r09-runas-all` | 3 | 3 | 1 | 0 | 0 | as predicted |
+| `c-r10-runas-group-allowed` | 1 | 1 | 1 | 0 | 0 | as predicted |
+| `c-r11-setenv` | 3 | 3 | 1 | 0 | 0 | as predicted |
+| `c-r12-everyone` | 1 | 1 | 1 | 0 | 0 | as predicted |
+| `c-r13-password` | 232 | 232 | 14 | 0 | 2000 | as predicted |
+| `c-x1-glob-form-on-new-sudo` | 0 | 0 | 1 | 0 | 0 | as predicted |
+| `c-x2-sudoers-locale` | 0 | 0 | 0 | 16 | 0 | as predicted |
+| `c-x3-no-utf8-locale` | 0 | 0 | 0 | 2 | 0 | as predicted |
+| `c-x4-member-name-taken` | 0 | 0 | 0 | 17 | 0 | as predicted |
+| `c-x5-count-traces` | 0 | 0 | 0 | 0 | 0 | as predicted |
+
+- Before the other runs of a band started, three query records of its shipped policy confirmed the outcomes authorized (`M.c00.r01`), not allowed (`M.c09.r07`) and password required (`O.status`).
+- Fifty runs asked 5,294 queries, `c-x3-no-utf8-locale` asked 5,293, and `c-x2-sudoers-locale` and `c-x4-member-name-taken` asked none. No query ended without a readable answer, no check of the suite closed as `SCRIPT_ERROR`, in each of the 51 runs that asked sudo the policy that the suite read had the hash of the file built for the run, and the runs of one band recorded the same packages and the same three test files.
+- On each band every one of the 234 chosen queries, 233 of the member and the one of the user outside `ioc`, differed as predicted in at least one run. Over the series each of the nineteen checks closed in another state than `PASS` as predicted in at least one run: fifteen on each band, and the other four, `policy-form-matches-sudo-version`, `probe-accounts-available`, `sudoers-locale-default` and `utf8-locale-available`, in the four runs on band C that change the container.
+- No mutation was caught by a sweep or by the generated lists alone: each of the 42 mutation runs also recorded a chosen query that differs. The generated lists used the seed 20261224.
+- The four runs that change the container closed as the run table states. `c-x1-glob-form-on-new-sudo` failed `policy-form-matches-sudo-version` alone, with every query as expected. `c-x2-sudoers-locale` closed `sudoers-locale-default` and the fifteen real-path checks as `SKIP`. `c-x3-no-utf8-locale` closed `utf8-locale-available` and `utf8-caller-name-refused` as `SKIP`. `c-x4-member-name-taken` closed `probe-accounts-available`, `utf8-locale-available` and the fifteen real-path checks as `SKIP`, and its account was still there after the suite.
+- `c-x5-count-traces`: the control query, a `-s` query started through `runuser`, showed two session lines and one mail. The run of the suite then showed no session line, no mail and three lines of sudo, for the refused `-E`, `SYSTEMD_OFFLINE=1` and `PAGER=/tmp/p` rows; the other lines of that run came from `useradd` and `userdel` for the two accounts.
+- After each run the reading of the container found neither account and no mail spool file, except the account that `c-x4-member-name-taken` places, and it found the directory of the query records in each of the 51 runs that asked sudo.
+
+###### Catalog and reporter (T2)
+
+Observed at 2026-12-26T19:01Z (2026-12-26 11:01 PST) on the development host, Debian 13 with bash 5.2.37, as an ordinary user in the working tree, after the change of the library that the series section records. A run before that change, at 2026-12-26T10:44Z (2026-12-26 02:44 PST), gave the same output.
+
+- `REPORT_CATALOG_ONLY=1 bash tests/test-system-infra.bash` printed `CATALOG suite=system-infra checks=55 steps=8 state=PASS`, and `REPORT_CATALOG_ONLY=1 bash tests/test-source-regression.bash` printed `CATALOG suite=source-regression checks=192 steps=22 state=PASS`, each with status 0. `tests/reporting-counts.csv` holds `system-infra,55,8` and `source-regression,192,22`.
+- `bash tests/lib/reporting-counts-self-test.bash`, `bash tests/lib/test-record-validator-self-test.bash` and `bash tests/lib/test-reporting-self-test.bash` exited 0, with 8 of 8, 118 of 118 and 118 of 118 assertions passed.
+- SHA-256: `tests/test-source-regression.bash` `d2601e5bc2092673e274de3818cd50b6b1c8872d029fc71add25c481f08cd0a5`, `tests/reporting-counts.csv` `88e54e4e3f5b1839aa7182ca8118a87b06c026105f5b83ad28e730c36e8f5056`; `tests/test-system-infra.bash` and `tests/lib/test-reporting.bash` as at the series.
+
+###### Source contract (T3)
+
+Observed from 2026-12-26T10:45Z to 10:46Z (2026-12-26 02:45 to 02:46 PST) in one disposable container of the image `debian:13-slim`: Debian 13 with sudo 1.9.16p2-3+deb13u9, systemd 257.13-1~deb13u1, git 1:2.47.3-0+deb13u1 and bash 5.2.37-2+b10. In each of six trees an ordinary user with a `NOPASSWD: ALL` rule started the suite as `sudo env REPORT_MACHINE_OUTPUT=1 bash tests/test-source-regression.bash`. Each tree was a clone of the repository at commit 5cf4635, mounted read-only; five held the final files, and four of those one counted edit each.
+
+| Run | Tree | `S19` | Checks outside `S19` |
+| --- | --- | --- | --- |
+| 1 | the final files | six checks `PASS` | 186 checks: 106 `PASS`, 1 `FAIL`, 1 `NA`, 21 `SKIP`, 57 `SCRIPT_ERROR` |
+| 2 | `-` removed from the alphabet of the six regex entries of setup | `runner-sudoers-name-contracts.agree` and `sudoers-regex.equals-example` `FAIL`, four `PASS` | as run 1 |
+| 3 | `.` added to the first-character list of the six regex entries of setup | `runner-sudoers-name-contracts.agree` and `sudoers-regex.equals-example` `FAIL`, four `PASS` | as run 1 |
+| 4 | `^restart` changed to `^reload` in `policy/10-epics-ioc_debian13_example` | `sudoers-regex.equals-example` `FAIL`, five `PASS` | as run 1 |
+| 5 | `restart` changed to `reload` in `policy/10-epics-ioc_rocky8_example` | `sudoers-glob.equals-example` `FAIL`, five `PASS` | as run 1 |
+| 6 | commit 5cf4635 | its four checks `PASS` | as run 1 |
+
+- Each failed check recorded the reason of its edit: in run 2 the remaining characters without `-`, in run 3 the first characters with `.`, in both line 1 of the setup entries as the first line that differs from the example, and in runs 4 and 5 line 3, the `restart` entry.
+- The sixth run reached 129 of its 186 checks outside `S19`, and the first run closed each of them in the same state. The 57 checks of `S24` to `S27` closed as `SCRIPT_ERROR` in every run, with the reason that the suite exited with status 1 before the check completed; `S22.isolation.prerequisites` is the `FAIL` outside `S19` of every run, as in the run of commit 5cf4635 recorded under Evidence.
+- T3 ran before one line of the library changed (Series on the final files). The suite does not read that file, and the files listed below are unchanged since.
+- SHA-256 of the files of the first run: `tests/test-source-regression.bash` `d2601e5bc2092673e274de3818cd50b6b1c8872d029fc71add25c481f08cd0a5`, `bin/setup-system-infra.bash` `36ed6d790e4d75e2e6f73b77540730189691146a4b7aced589bc02699baca4c7`, `bin/ioc-runner` `784a325a346d153d6e2039be1847433b58675a438d613444cd55565c5136a90b`; the two example policies as at the series.
+
+###### First series under the earlier plan
+
+Observed from 2026-12-25T00:25Z to 00:47Z (2026-12-24 16:25 to 16:47 PST) in disposable containers. Rocky Linux 8.10: sudo 1.9.5p2-2.el8_10, systemd 239-82.el8_10.21, glibc 2.28-251.el8_10.55.1. Debian 13: sudo 1.9.16p2-3+deb13u9, systemd 257.13-1~deb13u1, libc6 2.41-12+deb13u6. It ran the standalone test of the earlier plan, 87 rows and 23 runs, and does not close T1 of the plan above. The two shipped policies agreed with the expected values for both principals. The unfixed policy and 19 of the 20 mutations failed exactly the checks written for them; `c15-password` failed 242 of its 243 written checks.
+
+Each run was one pass of the standalone test of the earlier plan, 5,292 queries of the member and 87 of the outsider, started by the series driver of that plan from its run table; none of the three files is kept in that form. The predictions of the run table were written before the series. Before the table existed, the boundary test had run in full on the unfixed policy and on the unedited policies with `(root)` and with `(root:!ALL)`, and single queries against the range forms and against the regex form without the backslash had been asked (Evidence); the prediction for the unfixed policy was the class list of the Test Contract of that plan and the `-g ioc` row that the rehearsal showed. After the table was written and before the series, two rehearsals of the driver ran `c12-runas-all` and `r05-lists-as-ranges`. The base policies of the series were the two blocks under Scope written to files; at that time the tracked example policies held the entries of the unfixed form. The policy that each run read had the hash of the file built for it, no check ended without a result, and the runs of one platform recorded the same packages.
+
+SHA-256 at the series: test `15647fd4a73eb5c18b737590baf678f4366de13b88ccf1e51d6a1e12c8e99f14`, driver `796158d0f6156cbe4852acbaec018bed8360884d5a06d00b40d1ffdbf6d6c0e3`, run table `53d1a680f02b82df35aba10275455f093409d1b3b5a4f02a156a672fe364f79b`; the candidate entries under Scope as one file `d64be649d02394877faeeb31ed45f99ea4f081e8f87feea97f84137b2f3dde18`, the regex entries `72a878b0e3e7a494863d0013bbfcf1b11bdb9a4a12ad775d182d9748d6c0e8ed`, the unfixed policy `19229f9b1605d95d561baf73cfea37fd1d73eaec0e0008d61ae4873091234de5`.
+
+| Run | Platform | Change | Failed | Predicted | Result |
+| --- | --- | --- | --- | --- | --- |
+| `candidate` | Rocky Linux 8.10 | none; the policy for sudo 1.9.5p2 as shipped | 0 | 0 | passed |
+| `unfixed` | Rocky Linux 8.10 | none; the glob form that setup wrote before the delegation was limited | 147 | 147 | as predicted |
+| `c01-neg1-removed` | Rocky Linux 8.10 | the first negated entry removed | 116 | 116 | as predicted |
+| `c02-neg2-removed` | Rocky Linux 8.10 | the second negated entry removed | 7 | 7 | as predicted |
+| `c03-neg-first` | Rocky Linux 8.10 | the two negated entries moved before the allow entries | 122 | 122 | as predicted |
+| `c04-verbs-broadened` | Rocky Linux 8.10 | each of the six verb entries broadened to `<verb> *` | 76 | 76 | as predicted |
+| `c05-verb-removed` | Rocky Linux 8.10 | the restart entry removed | 4 | 4 | as predicted |
+| `c06-neg1-broadened` | Rocky Linux 8.10 | the first negated entry broadened to `*` | 28 | 28 | as predicted |
+| `c07-underscore-removed` | Rocky Linux 8.10 | `_` removed from the name alphabet of the first negated entry | 8 | 8 | as predicted |
+| `c08-dot-added` | Rocky Linux 8.10 | `.` added to the name alphabet of the first negated entry | 13 | 13 | as predicted |
+| `c09-lists-as-ranges` | Rocky Linux 8.10 | the two character lists written as ranges | 1 | 1 | as predicted |
+| `c10-verb-added` | Rocky Linux 8.10 | an eighth verb entry added (reload) | 2 | 2 | as predicted |
+| `c11-all-added` | Rocky Linux 8.10 | the command ALL added before the negated entries | 107 | 107 | as predicted |
+| `c12-runas-all` | Rocky Linux 8.10 | the Runas_Spec `(root:!ALL)` changed to `(ALL:ALL)` | 2 | 2 | as predicted |
+| `c13-setenv` | Rocky Linux 8.10 | the SETENV tag added | 3 | 3 | as predicted |
+| `c14-everyone` | Rocky Linux 8.10 | the group `%ioc` changed to ALL | 85 | 85 | as predicted |
+| `c15-password` | Rocky Linux 8.10 | the NOPASSWD tag removed | 242 | 243 | differs |
+| `regex` | Debian 13 | none; the policy for sudo 1.9.10 or later as shipped | 0 | 0 | passed |
+| `r01-anchor-open` | Debian 13 | `.*` written before every `$` anchor | 70 | 70 | as predicted |
+| `r02-length-unbounded` | Debian 13 | the length bound `{0,63}` changed to `*` | 7 | 7 | as predicted |
+| `r03-dot-added` | Debian 13 | `.` added to the name alphabet | 13 | 13 | as predicted |
+| `r04-dot-unescaped` | Debian 13 | the backslash before `.service` removed | 2 | 2 | as predicted |
+| `r05-lists-as-ranges` | Debian 13 | the two character lists written as ranges | 1 | 1 | as predicted |
+
+- Before the edited policies of a platform ran, three query records of its unedited policy confirmed the outcomes authorized (`M.c00.r01`), not allowed (`M.c09.r07`) and password required (`O.c00.r01`).
+- Every check failed in at least one run that ended as predicted, except `O.c08.r06` and `O.c08.r07`, which the Test Contract of that plan listed as unproven. No run was caught by the generated lists alone.
+- The details recorded for the sweep checks and for the generated lists agreed with the reason that the run table of that plan gave for each run. Only byte 0x5f is refused inside the alphabet under `c07-underscore-removed`, and only byte 0x2e is authorized outside it under `c08-dot-added` and `r03-dot-added`. The generated lists that differ are the two with the 65-character name under `c02-neg2-removed` and `r02-length-unbounded`, the three with `restart` under `c05-verb-removed`, the three with `reload` under `c10-verb-added` and the five with `epics-@x-service` under `r04-dot-unescaped`. Under `c11-all-added` and `c13-setenv` the run-form rows with `-E` and an assignment ended in the output of `systemctl`, not in a line of sudo.
+- `c15-password`: the prediction named 243 checks and 242 failed. The `-g ioc` row (`M.c08.r02`) kept its expected outcome not allowed. The explanation: sudo demands no password when the caller keeps the own uid and names a group the caller belongs to (`check_user` in `plugins/sudoers/check.c`, read at the upstream tag of sudo 1.9.5p2, not in the package source), so the missing `NOPASSWD` tag does not reach that row. A control on the same policy file showed it (Evidence): a password demand with `-g root`, none with `-g ioc`. The row itself failed as predicted under `unfixed` and `c12-runas-all`. The run table of that plan then named 242 checks and kept the earlier prediction in a note; the run counted only after the same policy had run against it.
+- After the series the test of that plan was changed to run every sudo call with `-k` and in an environment of `PATH` and `LC_ALL` only, with the usage `bash -p`, and its driver to validate run ids and to compare the recorded details of the sweep and generated checks with the run table. A replay of that comparison on the retained records of this series found no difference in the 23 runs, after one pattern of the run table (`r01-anchor-open`) had been corrected from the replay.
+- In a rehearsal of the changed files on 2026-12-25, six runs ended as predicted, details included: `candidate`, `unfixed`, `c05-verb-removed`, `regex`, `r01-anchor-open`, and `c15-password`, whose policy file had the bytes of the first series and failed exactly the 242 checks of the corrected prediction. A rehearsal does not close T1.
+
+##### Closure Evidence
+
+- none
+
+##### GitHub Projection
+
+Title: Limit sudoers delegation to IOC units
+Labels: bug, P1-high, area/permissions, tests
+GitHub Milestone: Backlog
+Observed State: none
+Observed Labels: none
+Observed Milestone: none
+Last Compared: never
+
+#### M2 - Accept the delegation boundary on the Gate consumer pair
+
+Origin: d11b3d3 / M2
+Identity History: none
+GitHub Issue: none
+Status: Blocked
+
+##### Summary
+
+Acceptance of the changed tree on real hosts. M1 proves the checks and the policy text in containers; this work proves the file that `make setup` installs, real execution, the runner path and the pager behaviour.
+
+##### Scope
+
+The acceptance runs on the Rocky 8 and Debian 13 consumer pair of `gate/RUNBOOK.md`, with the Rocky 8 consumer at release 8.10 and systemd 239-82.el8_10.21, prepared as that runbook describes and set up with `make setup`, 5 runs. The boundary is checked by `S06` of the candidate `tests/test-system-infra.bash`, which creates its own two accounts; the fixture accounts that the runbook verifies run the unit-registration sequences and the lifecycle. The test IOC is the `ServiceTestIOC` that the lifecycle suites clone and build (`tests/README.md`), built at the revision they pin in a directory the `ioc` member can read. The Rocky Linux 8.10 consumer is recreated after the unfixed-tree run, so the fixed-tree run starts from a fresh consumer. The two mutation runs follow the fixed-tree run on that consumer; the first restores the policy file before the second starts, and the consumer is discarded afterwards:
+
+- Rocky Linux 8.10, unfixed tree: `S06` of the candidate suite on the policy that the unfixed tree installed, then an `ioc` member runs both unit-registration sequences for real with `sudo -n`: a unit file path as a further argument to `enable`, then that unit as a further argument to `start`; and a unit file named `epics-@<name>.service` registered the same way and then started by its own name. The unit is a harmless oneshot that records `id -u`. The result is recorded under Verification Results. A control first shows that the harness detects a root run.
+- Rocky Linux 8.10, fixed tree: `S06` of the suite. The same sequences are refused at the first command and leave nothing under `/etc/systemd/system`. An `ioc` member runs install, start, restart, stop, enable, disable and remove through the runner, and the started process runs as `ioc-srv`. Under a PTY with fewer rows than the status output, so that the pager stays open, the check waits for the pager prompt and then sends a shell command; the pager of `sudo systemctl status epics-@<name>.service`, run by the `ioc` member on the installed IOC, must refuse it. A control shows that the harness can run a command from an unrestricted pager. No failing case exists for this check on the tested platforms, because it would need a systemd without the fix, so it is listed as unproven.
+- Rocky Linux 8.10, two mutations, one run each, with no terminal attached, because the runner calls sudo without `-n` and would otherwise wait at a password prompt. With `NOPASSWD:` removed, each of the seven runner steps fails at a sudo call. With a drop-in that sets `User=root` for the unit of the test IOC, the check that the started process runs as `ioc-srv` fails.
+- Debian 13, fixed tree: the same checks as the fixed Rocky Linux 8.10 run.
+
+The suite matrix of `gate/drivers/control/suites.bash` runs once on the fixed tree, after the fixed-tree checks and before the mutation runs. Its identity check reports the new value of the pin, because the catalogs of two suites changed; the pin is set to that value when the run is otherwise clean, which is a change of the candidate tree under `gate/RUNBOOK.md`.
+
+Out of scope: the policy text, the boundary test, its proof by the series and the repository change, which M1 owns.
+
+##### Completion Criteria
+
+- The nineteen checks of `S06` pass on the policy that `make setup` installs on Rocky Linux 8.10 and on Debian 13, with no `NA` and no `SKIP`.
+- The unfixed tree and the two mutations fail the checks predicted for them.
+- On the fixed Rocky Linux 8.10 policy both unit-registration sequences are refused at the first command. The result of the same sequences on the unfixed policy is recorded under Verification Results.
+- An `ioc` member completes the runner lifecycle on both platforms and the IOC process runs as `ioc-srv`.
+- The pager check passes on both platforms, listed as unproven, and the systemd package versions are recorded under Verification Results.
+- Gate `S11` passes with the refusal at the sudo gate on both forms.
+- A run of `S06` adds no session line for its two accounts to the journal of either consumer, after a control shows that the same reading reports a `runuser` session of a fixture account. The lines that the run adds to the audit log, its mails where a consumer has a mailer and sets `mail_badpass`, and its duration are recorded under Verification Results.
+- The check-identity pin of `gate/drivers/control/suites.bash` holds the value that a clean matrix run of the fixed tree reported.
+
+##### Dependencies And Decisions
+
+- M1 supplies the tree under test.
+- G1: the consumer pair; resume as Not started.
+- D1: the platforms and the minimum.
+- D5: the systemd build of the Rocky Linux 8.10 consumer.
+- D6: the boundary test inside `S06`.
+- D10: a run of `S06` leaves no mail and no session line on its host.
+
+##### Implementation Plan
+
+Plan Status: draft
+Plan Acceptance: none
+Implementation Authorization: none
+Superseded Plan Artifacts: none
+
+1. Obtain the consumer pair of G1.
+2. Run T1 to T5 in the order that Scope gives; each run records its result under Verification Results.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Acceptance, unfixed tree | `S06` of the candidate suite, then both unit-registration sequences run for real by an `ioc` member with `sudo -n`, after a control that shows the harness detects a root run | Rocky Linux 8.10 consumer, unfixed tree | `S06` fails the checks that the run table of M1 predicts for the unfixed glob policy; the outcome of the sequences is recorded |
+| T2 | Acceptance, fixed tree | `S06` of the suite, with its duration and the lines that its run adds to the journal and to the audit log of the consumer, after a control that reads a `runuser` session of a fixture account; the unit-registration sequences; install, start, restart, stop, enable, disable and remove through the runner by an `ioc` member; the pager check under a PTY after its control; the suite matrix once | Rocky Linux 8.10 consumer recreated after T1, fixed tree set up with `make setup` | The nineteen checks of `S06` pass, and their run adds no session line for its two accounts; the sequences are refused at the first command and leave nothing under `/etc/systemd/system`; the lifecycle completes and the process runs as `ioc-srv`; the pager refuses the command; the existing suites pass |
+| T3 | Mutation | The seven runner steps with `NOPASSWD:` removed from the installed policy, no terminal attached | The consumer of T2 | Each of the seven runner steps fails at a sudo call |
+| T4 | Mutation | The lifecycle with a drop-in that sets `User=root` for the unit of the test IOC, after the policy file of T3 is restored | The consumer of T2 | The check that the started process runs as `ioc-srv` fails |
+| T5 | Acceptance, fixed tree | The same checks as T2 | Debian 13 consumer, fixed tree set up with `make setup` | The same results as T2 |
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | Not run | Rocky Linux 8.10 consumer | Pending | none |
+| T2 | Not run | Rocky Linux 8.10 consumer | Pending | none |
+| T3 | Not run | Rocky Linux 8.10 consumer | Pending | none |
+| T4 | Not run | Rocky Linux 8.10 consumer | Pending | none |
+| T5 | Not run | Debian 13 consumer | Pending | none |
+
+##### Closure Evidence
+
+- none
+
+#### G1 - Gate consumers for the acceptance runs
+
+Origin: d11b3d3 / G1
+GitHub Issue: none
+Status: Open
+
+##### Summary
+
+M2 runs on the Rocky 8 and Debian 13 consumer pair of `gate/RUNBOOK.md`, with the Rocky 8 consumer at release 8.10 and systemd 239-82.el8_10.21. Image baking and the VM lifecycle are outside this repository, so the pair comes from the party that owns them. The gate affects M2 only.
+
+##### Completion Criteria
+
+- Both consumers exist, are prepared as `gate/RUNBOOK.md` describes, and are handed to M2.
+- The locale `en_US.UTF-8` is present on both consumers; `S06` skips its check of class 10 without it, and the Gate accepts no `SKIP`.
+
+##### Verification Results
+
+| Observed At | Result | Evidence |
+| --- | --- | --- |
+| Not run | Pending | none |
+
+##### Closure Evidence
+
+- none
 
 ## Backlog
 
