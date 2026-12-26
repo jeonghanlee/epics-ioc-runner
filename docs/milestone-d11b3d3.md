@@ -5,9 +5,9 @@ Milestone index: d11b3d3
 Canonical path: `docs/milestone-d11b3d3.md`
 Canonical branch or ref: `master`
 Git upstream: `origin/master`
-Remote tracker: none
+Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M1 in `docs/milestone-d11b3d3.md` is Complete: its change landed as commit `3851938e8c87d77180e84c2b72c3b4e482c70c58` (Closure Evidence of M1). File the GitHub issue that D3 places after the fix under the owner's separate issue authority, and record its number and state in the detail of M1. M2 is Blocked until G1 hands over the consumer pair.
+Next session entry point: M1 in `docs/milestone-d11b3d3.md` is Complete: its change landed as commit `3851938e8c87d77180e84c2b72c3b4e482c70c58` (Closure Evidence of M1), and its GitHub issue #171 was observed open on 2026-12-26. Close #171 under the owner's separate issue authority and record the closed state in the detail of M1, or record a dated exception under Closure Evidence of M1. M2 is Blocked until G1 hands over the consumer pair.
 
 ## Milestone
 
@@ -44,7 +44,7 @@ Milestone tally: 3 assigned work items (1 Complete, 1 Blocked, 1 Open).
 
 Origin: d11b3d3 / M1
 Identity History: none
-GitHub Issue: none
+GitHub Issue: [#171](https://github.com/jeonghanlee/epics-ioc-runner/issues/171)
 Status: Complete
 
 ##### Summary
@@ -600,10 +600,10 @@ SHA-256 at the series: test `15647fd4a73eb5c18b737590baf678f4366de13b88ccf1e51d6
 Title: Limit sudoers delegation to IOC units
 Labels: bug, P1-high, area/permissions, tests
 GitHub Milestone: Backlog
-Observed State: none
-Observed Labels: none
-Observed Milestone: none
-Last Compared: never
+Observed State: open
+Observed Labels: bug, P1-high, area/permissions, tests
+Observed Milestone: Backlog
+Last Compared: 2026-12-26T22:37Z (2026-12-26 14:37 PST); remote update time 2026-12-26T22:35:12Z (2026-12-26 14:35:12 PST)
 
 #### M2 - Accept the delegation boundary on the Gate consumer pair
 
