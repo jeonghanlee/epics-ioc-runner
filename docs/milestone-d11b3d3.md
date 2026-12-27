@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M3 in `docs/milestone-d11b3d3.md` is Complete: its change landed as commit `dc91d9b0cb95c592732be17c03bd9de91052b521` (Closure Evidence of M3). The consumer pair of G1 was requested on 2026-12-26 for one week, and its provider reported both consumers up on the same day. G1 is Open until they are checked against its Completion Criteria, and M2 is Blocked until then.
+Next session entry point: M2 in `docs/milestone-d11b3d3.md` is Not started and Ready, and its plan is a draft: review and accept that plan, and record its authorization, before any acceptance run. G1 is Complete (Closure Evidence of G1), and the request for its consumer pair is valid until 2027-01-02T23:30Z (2027-01-02 15:30 PST).
 
 ## Milestone
 
@@ -16,11 +16,11 @@ Next session entry point: M3 in `docs/milestone-d11b3d3.md` is Complete: its cha
 | ID | Work unit | Type | Status | Ready | Deps | Done when / Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
-| M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Blocked | No | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
+| M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Not started | Yes | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
-| G1 | Gate consumers for the acceptance runs | External gate | Open | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
+| G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 
-Milestone tally: 4 assigned work items (2 Complete, 1 Blocked, 1 Open).
+Milestone tally: 4 assigned work items (3 Complete, 1 Not started).
 
 ### Decisions
 
@@ -38,6 +38,7 @@ Milestone tally: 4 assigned work items (2 Complete, 1 Blocked, 1 Open).
 | D10 | A run of `S06` leaves no mail and no session line on its host: `setpriv` starts each query, the user outside `ioc` asks one run-form `status` query, and the shell commands of `-s` and `-i` are asked in the list form. | 2026-12-25 |
 | D11 | The size of the test of M1: 88 rows, 53 runs of the series, a rehearsal of eleven runs and six runs of the source contract check, with the three kinds of rerun that its Test Contract names. | 2026-12-25 |
 | D12 | `S06` uses an account that already holds the name of a probe account after `id` shows the groups that the contract needs, and does not remove it. | 2026-12-25 |
+| D13 | For G1, the acceptance of the consumer pair counts although its output was captured with `script -c` and not in the child terminal that Preconditions 1 of `gate/RUNBOOK.md` describes. The capture form of release Gate evidence is not decided here. | 2026-12-27 |
 
 ### Milestone Details
 
@@ -611,7 +612,7 @@ Last Compared: 2026-12-26T23:16Z (2026-12-26 15:16 PST); remote update time 2026
 Origin: d11b3d3 / M2
 Identity History: none
 GitHub Issue: none
-Status: Blocked
+Status: Not started
 
 ##### Summary
 
@@ -758,7 +759,7 @@ Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each c
 
 Origin: d11b3d3 / G1
 GitHub Issue: none
-Status: Open
+Status: Complete
 
 ##### Summary
 
@@ -773,11 +774,30 @@ M2 runs on the Rocky 8 and Debian 13 consumer pair of `gate/RUNBOOK.md`, with th
 
 | Observed At | Result | Evidence |
 | --- | --- | --- |
-| Not run | Pending | none |
+| 2026-12-26T23:45Z (2026-12-26 15:45 PST) | Passed | The party that owns the image bake accepted both fresh consumers, and its validator answered `IOC runner bake provenance is valid.` on both; Preparation of the consumer pair, below |
+| 2026-12-27T04:46Z (2026-12-26 20:46 PST) | Passed | Both consumers answered the two commands of Preconditions 2 of `gate/RUNBOOK.md` with `FIXTURES OK` and `LOCALE OK`; Read of the consumer pair, below |
+
+###### Preparation of the consumer pair
+
+- The image pair was baked on 2026-12-26 from the baseline ref `1.5.0`, and both consumers were created from it on the same day. The manifest published beside each image records `epics-ioc-runner` commit `b4a9a171b30eaefee85c1ed6d51ace65f8eaf579`, which tag `1.5.0` names, as `clean-tagged` for the requested ref `1.5.0`, and holds no `dirty` source record. Both manifests name cloud-provision `6f48b832c16933fdc1408dfb6b9083546451e1c2` and ansible-provision `d33329e635eec24b4a2b6c38ccad6ffc318b2f43`. SHA-256 of the manifest: Rocky 8 `e0e21aa17c7be41d05cde74a5f69090c9084e7e3c430b1181392d231410324fa`, Debian 13 `52b606f7af2531b9d87916148990d61926ab928cdcd05e2d5ced88a2ca1fc617`.
+- The party that owns the image bake ran its acceptance at 2026-12-26T23:45Z (2026-12-26 15:45 PST). It read the same SHA-256 from `/etc/iocrunner-bake.manifest` on each consumer, and its validator, which compares the retained checkouts and the installed runner with the manifest, answered `IOC runner bake provenance is valid.` with exit status 0 on both. The output was captured with `script -c`, not in the child terminal that Preconditions 1 of `gate/RUNBOOK.md` describes.
+- Recheck with the fresh-consumer acceptance that Preconditions 1 of `gate/RUNBOOK.md` names.
+
+###### Read of the consumer pair
+
+Observed at 2026-12-27T04:46Z (2026-12-26 20:46 PST) over `ssh` as the consumer account of `gate/RUNBOOK.md`. The commands were queries run without `sudo`: the two commands of Preconditions 2 of `gate/RUNBOOK.md` as written, `/etc/os-release`, the package query (`rpm -q` on Rocky 8, `dpkg-query -W` on Debian 13), `systemctl --version` and `ioc-runner -V`.
+
+| Consumer | Release | systemd | sudo | C library | `ioc-runner -V` | Fixture state | Locale |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rocky 8 | Rocky Linux 8.10 | `239-82.el8_10.21` | `1.9.5p2-2.el8_10` | glibc `2.28-251.el8_10.2` | `epics-ioc-runner version 1.5.0 (b4a9a17)` | `FIXTURES OK` | `LOCALE OK` |
+| Debian 13 | Debian 13 | `257.13-1~deb13u1` | `1.9.16p2-3+deb13u9` | libc6 `2.41-12+deb13u6` | `epics-ioc-runner version 1.5.0 (b4a9a17)` | `FIXTURES OK` | `LOCALE OK` |
+
+- `FIXTURES OK` and `LOCALE OK` are the answers to the two commands of Preconditions 2. The release is `ID` and `VERSION_ID` of `/etc/os-release`. The builds are the answers of the package query, and the first line of `systemctl --version` names the same systemd build.
+- Recheck with the same commands.
 
 ##### Closure Evidence
 
-- none
+- Both Completion Criteria are met: the acceptance of 2026-12-26T23:45Z (2026-12-26 15:45 PST) and the read of 2026-12-27T04:46Z (2026-12-26 20:46 PST) under Verification Results show the consumers prepared and the locale present. The capture form of that acceptance departs from Preconditions 1 of `gate/RUNBOOK.md`, and D13 accepts it for this gate: Preparation of the consumer pair shows the six conditions that Preconditions 1 requires to continue. The party that owns the image bake reported the pair ready at 2026-12-26T23:45Z (2026-12-26 15:45 PST), and the request for it is valid until 2027-01-02T23:30Z (2027-01-02 15:30 PST). M2 returns to Not started.
 
 ## Backlog
 
