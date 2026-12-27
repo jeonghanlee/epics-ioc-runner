@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: T1 and T2 of M3 in `docs/milestone-d11b3d3.md` passed on 2026-12-26 and are recorded under Verification Results of M3. Land the change of M3 under the owner's separate commit and push authority, and record the landing under Closure Evidence of M3. The consumer pair of G1 was requested on 2026-12-26 for one week, and its provider reported both consumers up on the same day. G1 is Open until they are checked against its Completion Criteria, and M2 is Blocked until then.
+Next session entry point: M3 in `docs/milestone-d11b3d3.md` is Complete: its change landed as commit `dc91d9b0cb95c592732be17c03bd9de91052b521` (Closure Evidence of M3). The consumer pair of G1 was requested on 2026-12-26 for one week, and its provider reported both consumers up on the same day. G1 is Open until they are checked against its Completion Criteria, and M2 is Blocked until then.
 
 ## Milestone
 
@@ -17,10 +17,10 @@ Next session entry point: T1 and T2 of M3 in `docs/milestone-d11b3d3.md` passed 
 | --- | --- | --- | --- | --- | --- | --- |
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Blocked | No | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
-| M3 | Keep the local lifecycle suite running without logrotate | Milestone | In progress | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
+| M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | G1 | Gate consumers for the acceptance runs | External gate | Open | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 
-Milestone tally: 4 assigned work items (1 Complete, 1 In progress, 1 Blocked, 1 Open).
+Milestone tally: 4 assigned work items (2 Complete, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -689,7 +689,7 @@ Superseded Plan Artifacts: none
 Origin: d11b3d3 / M3
 Identity History: none
 GitHub Issue: none
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -752,7 +752,7 @@ Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each c
 
 ##### Closure Evidence
 
-- none
+- The change landed as commit `dc91d9b0cb95c592732be17c03bd9de91052b521` on `master`. Observed at 2026-12-27T00:31Z (2026-12-26 16:31 PST): after `git fetch`, `origin/master` named that commit, `git ls-remote origin refs/heads/master` printed the same commit, and `git diff --name-only HEAD origin/master` printed nothing. Recheck with `git fetch` and `git branch -r --contains dc91d9b0cb95c592732be17c03bd9de91052b521`, which names `origin/master`.
 
 #### G1 - Gate consumers for the acceptance runs
 
