@@ -18,9 +18,12 @@ Next session entry point: M2 in `docs/milestone-d11b3d3.md` is Not started and R
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Not started | Yes | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
+| M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
+| M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
+| G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 4 assigned work items (3 Complete, 1 Not started).
+Milestone tally: 7 assigned work items (3 Complete, 2 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -755,6 +758,119 @@ Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each c
 
 - The change landed as commit `dc91d9b0cb95c592732be17c03bd9de91052b521` on `master`. Observed at 2026-12-27T00:31Z (2026-12-26 16:31 PST): after `git fetch`, `origin/master` named that commit, `git ls-remote origin refs/heads/master` printed the same commit, and `git diff --name-only HEAD origin/master` printed nothing. Recheck with `git fetch` and `git branch -r --contains dc91d9b0cb95c592732be17c03bd9de91052b521`, which names `origin/master`.
 
+#### M4 - Leave no mail spool file behind from the system lifecycle suite
+
+Origin: d11b3d3 / M4
+Identity History: none
+GitHub Issue: none
+Status: Blocked
+
+##### Summary
+
+At commit e2b5e5b, `tests/test-system-lifecycle.bash` and the library it sources, `tests/lib/test-m10-system.bash`, create accounts with `useradd -M -N` and remove them with `userdel` without `-r`. On Rocky Linux 8.10 `useradd` creates a mail spool file for such an account, and `userdel` without `-r` leaves it in `/var/spool/mail`. M1 recorded that behaviour on 2026-12-25 (Evidence of M1), and the probe accounts of `S06` are removed with `userdel -r`.
+
+Observed at 2026-12-27T09:08Z (2026-12-27 01:08 PST) in a disposable Rocky Linux 8.10 container with shadow-utils 4.6-22.el8 and `CREATE_MAIL_SPOOL=yes`: `useradd -M -N` created a mail spool file that `userdel` left, and `useradd -r -M -d /nonexistent -s /sbin/nologin`, the form of `tests/test-container-lifecycle.bash`, created none.
+
+##### Scope
+
+The removal of the accounts that the system lifecycle suite creates, in `tests/test-system-lifecycle.bash` and `tests/lib/test-m10-system.bash`, takes their mail spool files with it. An account that existed before the run stays in place.
+
+Out of scope: `tests/test-container-lifecycle.bash`, whose `useradd -r` account gets no mail spool file (Summary), and the probe accounts of `S06`.
+
+##### Completion Criteria
+
+- After a run of the system lifecycle suite on Rocky Linux 8.10, `/var/spool/mail` holds no file for an account that the run created, and the suite before the change is seen leaving one.
+- `REPORT_CATALOG_ONLY=1` of the suite reports the counts of `tests/reporting-counts.csv`.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- G2: the Rocky Linux 8.10 consumer of T1; resume as Not started.
+
+##### Implementation Plan
+
+Plan Status: draft
+Plan Acceptance: none
+Implementation Authorization: none
+Superseded Plan Artifacts: none
+
+1. Remove each account that the suite created with `userdel -r`; T1 closes it.
+2. Run T1 and T2 and record them under Verification Results.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Reproduction and fix | Two runs of the system lifecycle suite, with the suite before the change and with the changed suite, `/var/spool/mail` listed before and after each; the files that the first run left are removed before the second run | Rocky Linux 8.10 consumer of G2 with the system infrastructure, prepared as `gate/RUNBOOK.md` describes | The first run leaves a mail spool file for an account that it created; the second leaves none |
+| T2 | Catalog | `REPORT_CATALOG_ONLY=1 bash tests/test-system-lifecycle.bash` on the changed file | Development host | The counts that `tests/reporting-counts.csv` holds |
+
+The size is two runs of T1 and one of T2. Two reruns are part of it: a run made Incomplete by the environment runs once more alone, and T1 runs again when `tests/test-system-lifecycle.bash` or `tests/lib/test-m10-system.bash` changes after it.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | Not run | Rocky Linux 8.10 consumer | Pending | none |
+| T2 | Not run | Development host | Pending | none |
+
+##### Closure Evidence
+
+- none
+
+#### M5 - Check the sudoers policy of the manual installation before it is placed
+
+Origin: d11b3d3 / M5
+Identity History: none
+GitHub Issue: none
+Status: Not started
+
+##### Summary
+
+At commit e2b5e5b, the manual procedure of `docs/INSTALL.md` (Restricted sudoers configuration) writes the regex policy straight to `/etc/sudoers.d/10-epics-ioc`, sets its mode and runs the SELinux commands, with no syntax check. For the glob form it says to copy `policy/10-epics-ioc_rocky8_example` there and apply the same steps. `bin/setup-system-infra.bash` checks the generated file with `visudo -cf` and installs it only when the check passes.
+
+##### Scope
+
+Both manual forms of that section check the file with `visudo -cf` before it is placed under `/etc/sudoers.d`.
+
+Out of scope: the policy text, the setup script and the other manual steps of the page.
+
+##### Completion Criteria
+
+- Both manual forms run `visudo -cf` on the file before it is placed at `/etc/sudoers.d/10-epics-ioc`, and a file that fails the check is not placed there.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- none
+
+##### Implementation Plan
+
+Plan Status: draft
+Plan Acceptance: none
+Implementation Authorization: none
+Superseded Plan Artifacts: none
+
+1. Make each manual form of the section put the policy in a temporary file, check it with `visudo -cf` and place it only when the check passes; T1 closes it.
+2. Run T1 and record it under Verification Results.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Documented steps | The commands of each form of the changed section as written, run once with the documented policy and once with one syntax error added to the policy text, each run in a fresh container | Disposable containers: Rocky Linux 8.10 for the glob form, Debian 13 for the regex form | With the documented policy the file is at `/etc/sudoers.d/10-epics-ioc` with mode `0440`; with the syntax error no file is placed there |
+
+The size is four runs of T1, two for each form. A run made Incomplete by the environment runs once more alone. The containers have no active SELinux, so the SELinux commands of the section are not run.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | Not run | Rocky Linux 8.10 and Debian 13 containers | Pending | none |
+
+##### Closure Evidence
+
+- none
+
 #### G1 - Gate consumers for the acceptance runs
 
 Origin: d11b3d3 / G1
@@ -798,6 +914,30 @@ Observed at 2026-12-27T04:46Z (2026-12-26 20:46 PST) over `ssh` as the consumer 
 ##### Closure Evidence
 
 - Both Completion Criteria are met: the acceptance of 2026-12-26T23:45Z (2026-12-26 15:45 PST) and the read of 2026-12-27T04:46Z (2026-12-26 20:46 PST) under Verification Results show the consumers prepared and the locale present. The capture form of that acceptance departs from Preconditions 1 of `gate/RUNBOOK.md`, and D13 accepts it for this gate: Preparation of the consumer pair shows the six conditions that Preconditions 1 requires to continue. The party that owns the image bake reported the pair ready at 2026-12-26T23:45Z (2026-12-26 15:45 PST), and the request for it is valid until 2027-01-02T23:30Z (2027-01-02 15:30 PST). M2 returns to Not started.
+
+#### G2 - Rocky Linux 8.10 consumer for the account cleanup check
+
+Origin: d11b3d3 / G2
+GitHub Issue: none
+Status: Open
+
+##### Summary
+
+T1 of M4 runs on a Rocky Linux 8.10 consumer of its own, with the system infrastructure, prepared as `gate/RUNBOOK.md` describes. Image baking and the VM lifecycle are outside this repository, so the consumer comes from the party that owns them. M4 does not use the Rocky Linux 8.10 consumer of G1: the plan of M2 recreates it after the unfixed-tree run and discards the recreated one after the mutation runs. No request for this consumer has been made. The gate affects M4 only.
+
+##### Completion Criteria
+
+- A Rocky Linux 8.10 consumer exists, is prepared as `gate/RUNBOOK.md` describes, and is handed to M4.
+
+##### Verification Results
+
+| Observed At | Result | Evidence |
+| --- | --- | --- |
+| Not run | Pending | none |
+
+##### Closure Evidence
+
+- none
 
 ## Backlog
 
