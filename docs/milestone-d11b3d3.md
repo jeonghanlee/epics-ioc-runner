@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M1 in `docs/milestone-d11b3d3.md` is Complete: its change landed as commit `3851938e8c87d77180e84c2b72c3b4e482c70c58` (Closure Evidence of M1), and its GitHub issue #171 was observed closed on 2026-12-26. Obtain the consumer pair of G1 (detail of G1); M2 is Blocked until it is handed over.
+Next session entry point: T1 and T2 of M3 in `docs/milestone-d11b3d3.md` passed on 2026-12-26 and are recorded under Verification Results of M3. Land the change of M3 under the owner's separate commit and push authority, and record the landing under Closure Evidence of M3. The consumer pair of G1 was requested on 2026-12-26 for one week, and its provider reported both consumers up on the same day. G1 is Open until they are checked against its Completion Criteria, and M2 is Blocked until then.
 
 ## Milestone
 
@@ -17,9 +17,10 @@ Next session entry point: M1 in `docs/milestone-d11b3d3.md` is Complete: its cha
 | --- | --- | --- | --- | --- | --- | --- |
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Blocked | No | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
+| M3 | Keep the local lifecycle suite running without logrotate | Milestone | In progress | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | G1 | Gate consumers for the acceptance runs | External gate | Open | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 
-Milestone tally: 3 assigned work items (1 Complete, 1 Blocked, 1 Open).
+Milestone tally: 4 assigned work items (1 Complete, 1 In progress, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -678,6 +679,76 @@ Superseded Plan Artifacts: none
 | T3 | Not run | Rocky Linux 8.10 consumer | Pending | none |
 | T4 | Not run | Rocky Linux 8.10 consumer | Pending | none |
 | T5 | Not run | Debian 13 consumer | Pending | none |
+
+##### Closure Evidence
+
+- none
+
+#### M3 - Keep the local lifecycle suite running without logrotate
+
+Origin: d11b3d3 / M3
+Identity History: none
+GitHub Issue: none
+Status: In progress
+
+##### Summary
+
+At commit c37f7f7, `probe_optional_dependencies` in `tests/test-local-lifecycle.bash` ends with `[[ -n "${LOGROTATE_BIN}" ]] && LOGROTATE_AVAILABLE="true"`. On a host without logrotate that statement ends with status 1, the function returns 1, and `set -e` ends the suite at the call in `run_all_tests`, before the first step. The suite is written to go on there: its rotation steps close as `SKIP` when `LOGROTATE_AVAILABLE` is not `true`. M1 corrected the same construct at the end of `test_infrastructure_files` in `tests/test-system-infra.bash`.
+
+##### Scope
+
+The closing statement of `probe_optional_dependencies` becomes an `if` statement. The catalog of the suite does not change: `tests/reporting-counts.csv` keeps `local-lifecycle,449,43`.
+
+Out of scope: the other suites, and a run of the whole suite on a host without logrotate. The container of T1 holds no EPICS environment, so the steps after the probe do not pass there; T1 judges only whether the suite reaches them. T1 does not run the changed file with logrotate present.
+
+##### Completion Criteria
+
+- On a host without logrotate the suite goes on past `probe_optional_dependencies`, and the file before the change is seen ending there.
+- `REPORT_CATALOG_ONLY=1` of the suite reports the counts of `tests/reporting-counts.csv`.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- none
+
+##### Implementation Plan
+
+Plan Status: accepted
+Plan Acceptance: 2026-12-26
+Implementation Authorization: 2026-12-26
+Superseded Plan Artifacts: none
+
+1. Write the closing statement of `probe_optional_dependencies` as an `if` statement; T1 closes it.
+2. Run T1 and T2 and record them under Verification Results.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Reproduction and fix | Three runs of `tests/test-local-lifecycle.bash` as an ordinary user with `IOC_RUNNER_TEST_MODE=source`: the file before the change without logrotate, the file before the change with logrotate installed, and the changed file without logrotate | Disposable `debian:13-slim` containers that hold `lsof` and `ps` and a non-empty `EPICS_BASE`, so that the four checks of `P00` pass | The first run closes the four checks of `P00` as `PASS`, ends with status 1 without the line `Runner under test:`, and its other checks close as `SCRIPT_ERROR`. The second and the third run print `Runner under test:` |
+| T2 | Catalog | `REPORT_CATALOG_ONLY=1 bash tests/test-local-lifecycle.bash` on the changed file | Development host | `checks=449 steps=43`, as `tests/reporting-counts.csv` holds |
+
+The size is three runs of T1 and one of T2. Two reruns are part of it: a run made Incomplete by the environment runs once more alone, and T1 runs again when the suite file changes after it.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | 2026-12-26T23:41Z (2026-12-26 15:41 PST) | Three disposable containers of `debian:13-slim` with bash 5.2.37-2+b10, lsof 4.99.4+dfsg-2 and procps 2:4.0.4-9; the second also with logrotate 3.22.0-1 | Passed | The three runs gave the expected results; Runs of the suite (T1), below |
+| T2 | 2026-12-26T23:42Z (2026-12-26 15:42 PST) | Development host, Debian 13 with bash 5.2.37, ordinary user | Passed | `CATALOG suite=local-lifecycle checks=449 steps=43 state=PASS` with status 0; `tests/reporting-counts.csv` holds `local-lifecycle,449,43` |
+
+###### Runs of the suite (T1)
+
+Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each container mounted, read-only, a copy of the tree that held the 155 files to be tracked: the tree of commit c37f7f7 for the first two runs and the changed tree for the third. An ordinary user started the suite with `EPICS_BASE` set to a path that does not exist, `IOC_RUNNER_TEST_MODE=source` and `REPORT_MACHINE_OUTPUT=1`. The image of the first and the third run is `debian:13-slim` with `lsof`, `procps` and `util-linux`. The image of the second run adds `logrotate` and the eight packages it brings in, `systemd` among them. SHA-256 of `tests/test-local-lifecycle.bash`: `630bca6d15176ad826e42b0816df0e3c265d215ac0913c4ac0c915477ed318fa` before the change, `7ad649cdd7daa998a587efb4ad730c2bc82df0cecf04773e1776694b95d0ad0f` after it.
+
+| Run | Suite file | logrotate | `P00` | `Runner under test:` | End of the run |
+| --- | --- | --- | --- | --- | --- |
+| 1 | before the change | absent | four `PASS` | not printed | status 1 after `P00`; the other 445 checks closed as `SCRIPT_ERROR` with the reason `suite exited with status 1 before check completed` |
+| 2 | before the change | `/usr/sbin/logrotate` | four `PASS` | printed | step 3, at `git clone`; the other 445 checks closed as `SCRIPT_ERROR` with the reason `suite exited with status 127 before check completed` |
+| 3 | changed | absent | four `PASS` | printed | step 3, at `git clone`; the same 445 checks and reason as the second run |
+
+- Before the suite started, each container recorded the state of logrotate: none of the three paths that the probe reads and no `logrotate` in `PATH` of the user in the first and the third run, `/usr/sbin/logrotate` in the second.
+- The second and the third run went on through steps 1 and 2 and ended in step 3, because the containers hold no `git`. They do not reach the rotation steps.
 
 ##### Closure Evidence
 

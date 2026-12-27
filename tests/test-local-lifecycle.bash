@@ -603,7 +603,9 @@ function probe_optional_dependencies {
     if [[ -z "${LOGROTATE_BIN}" ]]; then
         LOGROTATE_BIN=$(command -v logrotate 2>/dev/null || true)
     fi
-    [[ -n "${LOGROTATE_BIN}" ]] && LOGROTATE_AVAILABLE="true"
+    if [[ -n "${LOGROTATE_BIN}" ]]; then
+        LOGROTATE_AVAILABLE="true"
+    fi
 }
 
 function resolve_user_runtime_dir {
