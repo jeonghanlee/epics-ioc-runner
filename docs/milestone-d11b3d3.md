@@ -16,7 +16,7 @@ Next session entry point: M2 in `docs/milestone-d11b3d3.md` is Not started and R
 | ID | Work unit | Type | Status | Ready | Deps | Done when / Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
-| M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Not started | Yes | M1, G1, D1, D5, D6, D10 | The five acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
+| M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Not started | Yes | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
@@ -623,14 +623,14 @@ Acceptance of the changed tree on real hosts. M1 proves the checks and the polic
 
 ##### Scope
 
-The acceptance runs on the Rocky 8 and Debian 13 consumer pair of `gate/RUNBOOK.md`, with the Rocky 8 consumer at release 8.10 and systemd 239-82.el8_10.21, prepared as that runbook describes and set up with `make setup`, 5 runs. The boundary is checked by `S06` of the candidate `tests/test-system-infra.bash`, which creates its own two accounts; the fixture accounts that the runbook verifies run the unit-registration sequences and the lifecycle. The test IOC is the `ServiceTestIOC` that the lifecycle suites clone and build (`tests/README.md`), built at the revision they pin in a directory the `ioc` member can read. The Rocky Linux 8.10 consumer is recreated after the unfixed-tree run, so the fixed-tree run starts from a fresh consumer. The two mutation runs follow the fixed-tree run on that consumer; the first restores the policy file before the second starts, and the consumer is discarded afterwards:
+The acceptance runs on the Rocky 8 and Debian 13 consumer pair of `gate/RUNBOOK.md`, with the Rocky 8 consumer at release 8.10 and systemd 239-82.el8_10.21, prepared as that runbook describes and set up with `make setup`, 6 runs. The unfixed tree is tag `1.5.0`, which the consumers are baked with and whose setup writes the same sudoers text as commit 5cf4635. The candidate tree is the commit of `master` that is pushed to the consumers, and each result records it. The boundary is checked by `S06` of the candidate `tests/test-system-infra.bash`, which creates its own two accounts; the fixture accounts that the runbook verifies run the unit-registration sequences and the lifecycle. The test IOC is the `ServiceTestIOC` that the lifecycle suites clone and build (`tests/README.md`), built at the revision they pin in a directory the `ioc` member can read. The Rocky Linux 8.10 consumer is recreated after the unfixed-tree run, so the fixed-tree run starts from a fresh consumer. The two mutation runs follow the fixed-tree run on that consumer; the first restores the policy file before the second starts, and the consumer is discarded afterwards:
 
-- Rocky Linux 8.10, unfixed tree: `S06` of the candidate suite on the policy that the unfixed tree installed, then an `ioc` member runs both unit-registration sequences for real with `sudo -n`: a unit file path as a further argument to `enable`, then that unit as a further argument to `start`; and a unit file named `epics-@<name>.service` registered the same way and then started by its own name. The unit is a harmless oneshot that records `id -u`. The result is recorded under Verification Results. A control first shows that the harness detects a root run.
-- Rocky Linux 8.10, fixed tree: `S06` of the suite. The same sequences are refused at the first command and leave nothing under `/etc/systemd/system`. An `ioc` member runs install, start, restart, stop, enable, disable and remove through the runner, and the started process runs as `ioc-srv`. Under a PTY with fewer rows than the status output, so that the pager stays open, the check waits for the pager prompt and then sends a shell command; the pager of `sudo systemctl status epics-@<name>.service`, run by the `ioc` member on the installed IOC, must refuse it. A control shows that the harness can run a command from an unrestricted pager. No failing case exists for this check on the tested platforms, because it would need a systemd without the fix, so it is listed as unproven.
+- Rocky Linux 8.10, unfixed tree: `S06` of the candidate suite on the policy that the unfixed tree installed, and Gate `S11`; then an `ioc` member runs both unit-registration sequences for real with `sudo -n`: a unit file path as a further argument to `enable`, then that unit as a further argument to `start`; and a unit file named `epics-@<name>.service` registered the same way and then started by its own name. The unit is a harmless oneshot that records `id -u`. The result is recorded under Verification Results. A control first shows that the harness detects a root run.
+- Rocky Linux 8.10, fixed tree: `S06` of the suite and Gate `S11`. The same sequences are refused at the first command and leave nothing under `/etc/systemd/system`. An `ioc` member runs install, start, restart, stop, enable, disable and remove through the runner, and the started process runs as `ioc-srv`. Under a PTY with fewer rows than the status output, so that the pager stays open, the check waits for the pager prompt and then sends a shell command; the pager of `sudo systemctl status epics-@<name>.service`, run by the `ioc` member on the installed IOC, must refuse it. A control shows that the harness can run a command from an unrestricted pager. No failing case exists for this check on the tested platforms, because it would need a systemd without the fix, so it is listed as unproven.
 - Rocky Linux 8.10, two mutations, one run each, with no terminal attached, because the runner calls sudo without `-n` and would otherwise wait at a password prompt. With `NOPASSWD:` removed, each of the seven runner steps fails at a sudo call. With a drop-in that sets `User=root` for the unit of the test IOC, the check that the started process runs as `ioc-srv` fails.
 - Debian 13, fixed tree: the same checks as the fixed Rocky Linux 8.10 run.
 
-The suite matrix of `gate/drivers/control/suites.bash` runs once on the fixed tree, after the fixed-tree checks and before the mutation runs. Its identity check reports the new value of the pin, because the catalogs of two suites changed; the pin is set to that value when the run is otherwise clean, which is a change of the candidate tree under `gate/RUNBOOK.md`.
+The suite matrix of `gate/drivers/control/suites.bash` runs once on the fixed tree, after the fixed-tree checks of both consumers, because the driver takes both, and before the mutation runs. Its identity check reports the new value of the pin, because the catalogs of two suites changed; the pin is set to that value when the run is otherwise clean, which is a change of the candidate tree under `gate/RUNBOOK.md`.
 
 Out of scope: the policy text, the boundary test, its proof by the series and the repository change, which M1 owns.
 
@@ -643,7 +643,7 @@ Out of scope: the policy text, the boundary test, its proof by the series and th
 - The pager check passes on both platforms, listed as unproven, and the systemd package versions are recorded under Verification Results.
 - Gate `S11` passes with the refusal at the sudo gate on both forms.
 - A run of `S06` adds no session line for its two accounts to the journal of either consumer, after a control shows that the same reading reports a `runuser` session of a fixture account. The lines that the run adds to the audit log, its mails where a consumer has a mailer and sets `mail_badpass`, and its duration are recorded under Verification Results.
-- The check-identity pin of `gate/drivers/control/suites.bash` holds the value that a clean matrix run of the fixed tree reported.
+- The check-identity pin of `gate/drivers/control/suites.bash` holds the value that a clean matrix run of the fixed tree reported, and that change has landed.
 
 ##### Dependencies And Decisions
 
@@ -653,6 +653,7 @@ Out of scope: the policy text, the boundary test, its proof by the series and th
 - D5: the systemd build of the Rocky Linux 8.10 consumer.
 - D6: the boundary test inside `S06`.
 - D10: a run of `S06` leaves no mail and no session line on its host.
+- The Rocky Linux 8.10 consumer is recreated after T1 by the party that owns the consumers. This is a step of the plan and not a gate, because an Open gate would block M2 before T1 runs.
 
 ##### Implementation Plan
 
@@ -661,18 +662,82 @@ Plan Acceptance: none
 Implementation Authorization: none
 Superseded Plan Artifacts: none
 
-1. Obtain the consumer pair of G1.
-2. Run T1 to T5 in the order that Scope gives; each run records its result under Verification Results.
+1. Write temporary scripts for the checks of the design table below that no shipped driver runs, outside the tracked tree. Push the candidate tree to the Rocky Linux 8.10 consumer of G1 with `gate/drivers/push.bash`, without running setup, so that the installed policy stays the one of the unfixed tree, and rehearse the scripts there; the rehearsal closes it.
+2. Run T1 on that consumer, on the policy that the unfixed tree installed.
+3. Ask the party that owns the consumers to recreate the Rocky Linux 8.10 consumer, read the new one as G1 was read, push the candidate commit to both consumers and run `make setup` on both.
+4. Run T2; rehearse the scripts on the Debian 13 consumer and run T5; then run T6.
+5. Set `EXPECTED_IDENTITY_SHA256` in `gate/drivers/control/suites.bash` to the value that T6 reported and land the change.
+6. Run T3 and T4 on the consumer of T2, then tell the owning party that the use of the consumers has ended.
+7. Record each run under Verification Results.
 
 ##### Test Plan
 
 | Label | Layer | Method | Environment | Expected Result |
 | --- | --- | --- | --- | --- |
-| T1 | Acceptance, unfixed tree | `S06` of the candidate suite, then both unit-registration sequences run for real by an `ioc` member with `sudo -n`, after a control that shows the harness detects a root run | Rocky Linux 8.10 consumer, unfixed tree | `S06` fails the checks that the run table of M1 predicts for the unfixed glob policy; the outcome of the sequences is recorded |
-| T2 | Acceptance, fixed tree | `S06` of the suite, with its duration and the lines that its run adds to the journal and to the audit log of the consumer, after a control that reads a `runuser` session of a fixture account; the unit-registration sequences; install, start, restart, stop, enable, disable and remove through the runner by an `ioc` member; the pager check under a PTY after its control; the suite matrix once | Rocky Linux 8.10 consumer recreated after T1, fixed tree set up with `make setup` | The nineteen checks of `S06` pass, and their run adds no session line for its two accounts; the sequences are refused at the first command and leave nothing under `/etc/systemd/system`; the lifecycle completes and the process runs as `ioc-srv`; the pager refuses the command; the existing suites pass |
-| T3 | Mutation | The seven runner steps with `NOPASSWD:` removed from the installed policy, no terminal attached | The consumer of T2 | Each of the seven runner steps fails at a sudo call |
+| T1 | Acceptance, unfixed tree | `S06` of the candidate suite and Gate `S11`, then both unit-registration sequences run for real by an `ioc` member with `sudo -n`, after a control that shows the harness detects a root run | Rocky Linux 8.10 consumer of G1, installed from the unfixed tree | `S06` fails the checks that the run table of M1 predicts for the unfixed glob policy, `S11` reports `FAIL` with `refusal found=1` and sudo does not refuse the sequences; their outcome is recorded |
+| T2 | Acceptance, fixed tree | `S06` of the suite, with its duration, the mails it sends and the lines that its run adds to the journal and to the audit log of the consumer, after a control that reads a `runuser` session of a fixture account; Gate `S11`; the unit-registration sequences after the root-run control; install, start, restart, stop, enable, disable and remove through the runner by an `ioc` member; the pager check under a PTY after its control | Rocky Linux 8.10 consumer recreated after T1, fixed tree set up with `make setup` | The nineteen checks of `S06` pass, and their run adds no session line for its two accounts; `S11` passes; the sequences are refused at the first command and leave nothing under `/etc/systemd/system`; the lifecycle completes and the process runs as `ioc-srv`; the pager refuses the command |
+| T3 | Mutation | The seven runner steps with `NOPASSWD:` removed from the installed policy, no terminal attached, the starting state of each step set as root, outside the delegation | The consumer of T2 | Each of the seven runner steps fails at a sudo call |
 | T4 | Mutation | The lifecycle with a drop-in that sets `User=root` for the unit of the test IOC, after the policy file of T3 is restored | The consumer of T2 | The check that the started process runs as `ioc-srv` fails |
 | T5 | Acceptance, fixed tree | The same checks as T2 | Debian 13 consumer, fixed tree set up with `make setup` | The same results as T2 |
+| T6 | Acceptance, existing suites | The suite matrix of `gate/drivers/control/suites.bash`, as step 2 of `gate/RUNBOOK.md` runs it | Both consumers, after T2 and T5 | Every suite record of both hosts passes, with no `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the only failure that the driver reports is the check identity |
+
+The Test Contract of T1 to T6 follows.
+
+###### Claim
+
+Two claims, each judged from its own evidence as Passed, Failed or Incomplete:
+
+- A, the boundary: on real hosts, the policy that `make setup` installs from the candidate tree meets the claim of M1, with the residual that M1 names, and the pager that the delegated `status` opens runs no command for the member.
+- B, the kept behaviour: an `ioc` member runs the runner lifecycle, the IOC runs as `ioc-srv`, a run of `S06` leaves no session line (D10), and the existing suites pass.
+
+The duration of `S06`, its audit lines and its mails are records, not criteria.
+
+###### Preconditions
+
+Checked on each consumer before its first run, and again on the recreated one:
+
+- The consumer account answers over `ssh`, and `opa` is reached through `sudo -niu`, as the gate drivers do.
+- The two commands of Preconditions 2 of `gate/RUNBOOK.md`, the release, the systemd build and `ioc-runner -V`.
+- The request for the consumers covers the run; it is valid until 2027-01-02T23:30Z (2027-01-02 15:30 PST).
+
+The runs stop when one of these does not hold.
+
+###### Checks of this plan
+
+The design table of M1 covers the nineteen checks of `S06`, and the inventories of the suites cover the matrix of T6. The checks below are the ones that this plan adds.
+
+| Check | Claim | Input | State read, and the step that sets it | Passes when | Expected value from | Seen failing in |
+| --- | --- | --- | --- | --- | --- | --- |
+| `further-argument` | A | `enable` of an `epics-@<name>.service` with a unit file path as a further argument, then `start` with that unit, by `opa` with `sudo -n` | the entries of the check's unit under `/etc/systemd/system` and the record that it writes, both removed by the check before its first command | sudo refuses the first command, and neither an entry nor a record exists | the claim of M1 | T1 |
+| `instance-name` | A | a unit file named `epics-@<name>.service`, registered the same way and started by its own name | as for `further-argument` | as for `further-argument` | the claim of M1 | T1 |
+| `root-run` (control) | A | a unit of the scripts that the consumer account starts with its full sudo | the record that the unit writes | the record holds user id 0 | a system unit without `User=` runs as root | control |
+| `s11` | A | `S11` of `gate/RUNBOOK.md`, run by `stage.bash` and then `s11.bash` of `gate/drivers/control/` | the installed policy form, read by the driver | refused at the sudo gate in the wording of the form | `gate/RUNBOOK.md` | T1 on Rocky Linux 8.10; unproven on Debian 13, whose unfixed form also refuses the name |
+| `runner-steps` | B | the seven runner commands, one check each, on `ServiceTestIOC` | the configuration file and the unit state, confirmed by each check before it acts; in T3 the check sets that state as root, outside the delegation | status 0 and the state that the command promises | `docs/CLI_REFERENCE.md` | T3 |
+| `service-user` | B | the started IOC | the user of the `procServ` process, after the start command | `ioc-srv` | the unit template that setup installs | T4 |
+| `pager-refuses` | A | a shell command sent at the pager prompt of `sudo systemctl status`, on a terminal of 5 rows, far fewer than the status output | the terminal transcript | the command does not run | claim A | unproven |
+| `pager-control` (control) | A | the same keys sent to a pager without restriction | the terminal transcript | the command runs | known positive | control |
+| `session-line` | B | the journal between the recorded start and end of the `S06` run | the lines that name the two probe accounts, written by that run | no session line | D10 | the `runuser-read` control |
+| `runuser-read` (control) | B | a `runuser` session of a fixture account | the journal | the reading reports the session | known positive | control |
+
+###### Safeguards
+
+| Safeguard | Applies | How it is met |
+| --- | --- | --- |
+| Evidence volume and limits | Yes | Each run keeps its command lines, full output and exit status; no limit of a tool bounds them. |
+| Expected results and record contracts | Yes | The expected values are those of the design table. An answer of sudo that is neither a refusal nor a run is a tool error, never a pass. |
+| Time values and query boundaries | Yes | The journal and audit readings use the UTC start and end of the `S06` run, read from the clock of the consumer. |
+| Actual fault application | Yes | T3 reads the installed policy and T4 the effective `User=` of the unit before the run; the pager check confirms that the pager is open before it sends keys. |
+| Measurement meaning and concurrent changes | Yes | A session line is a journal line that opens a session of one of the two probe accounts; no other run uses the consumer during the reading. |
+| Source, installation and proof consumption | Yes | Each run records the commit, `ioc-runner -V`, the package builds, and the SHA-256 of the installed policy file, of the suite, of the library and of each temporary script. |
+| Case coverage | Yes | The two claims on the two platforms through T1 to T6. Not run: the failing case of `pager-refuses`, and of `s11` on Debian 13. |
+
+No replay is applied: every result is read from the native output of its run.
+
+###### Stages and size
+
+- Stages: rehearsal; T1; recreation of the Rocky Linux 8.10 consumer; T2, T5 and T6; the change of the pin; T3 and T4.
+- Size: six runs. A fixed-tree run on one platform holds sixteen checks of the design table, three of them controls, besides the nineteen of `S06`.
+- Reruns that belong to the size: a run made Incomplete by the environment runs once more alone; after a change of a temporary script, of the suite or of the library, the runs that used it run again; a mutation run runs again against a corrected prediction.
 
 ##### Verification Results
 
@@ -683,6 +748,7 @@ Superseded Plan Artifacts: none
 | T3 | Not run | Rocky Linux 8.10 consumer | Pending | none |
 | T4 | Not run | Rocky Linux 8.10 consumer | Pending | none |
 | T5 | Not run | Debian 13 consumer | Pending | none |
+| T6 | Not run | Rocky Linux 8.10 and Debian 13 consumers | Pending | none |
 
 ##### Closure Evidence
 
