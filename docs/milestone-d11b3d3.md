@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M5 in `docs/milestone-d11b3d3.md` is Not started and Ready, and its plan is a draft: review and accept that plan, and record its authorization, before implementation. M2 and G1 are Complete, and M4 is Blocked on G2.
+Next session entry point: M6 in `docs/milestone-d11b3d3.md` is Not started and Ready, and its plan is a draft: review and accept that plan, and record its authorization, before implementation. `master` is not pushed while it holds the M6 entry without its tested fix (D14). M6 comes before the other unfinished work; M5 is Not started and Ready, and M4 is Blocked on G2.
 
 ## Milestone
 
@@ -20,10 +20,11 @@ Next session entry point: M5 in `docs/milestone-d11b3d3.md` is Not started and R
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
+| M6 | Keep root-only file content out of the IOC environment | Milestone | Not started | Yes | D14 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 7 assigned work items (4 Complete, 1 Not started, 1 Blocked, 1 Open).
+Milestone tally: 8 assigned work items (4 Complete, 2 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -42,6 +43,7 @@ Milestone tally: 7 assigned work items (4 Complete, 1 Not started, 1 Blocked, 1 
 | D11 | The size of the test of M1: 88 rows, 53 runs of the series, a rehearsal of eleven runs and six runs of the source contract check, with the three kinds of rerun that its Test Contract names. | 2026-12-25 |
 | D12 | `S06` uses an account that already holds the name of a probe account after `id` shows the groups that the contract needs, and does not remove it. | 2026-12-25 |
 | D13 | For G1, the acceptance of the consumer pair counts although its output was captured with `script -c` and not in the child terminal that Preconditions 1 of `gate/RUNBOOK.md` describes. The capture form of release Gate evidence is not decided here. | 2026-12-27 |
+| D14 | `master` is not pushed while it holds the M6 entry without the tested fix of M6; the entry and the fix are pushed together. | 2026-12-28 |
 
 ### Milestone Details
 
@@ -973,6 +975,80 @@ The size is four runs of T1, two for each form. A run made Incomplete by the env
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
 | T1 | Not run | Rocky Linux 8.10 and Debian 13 containers | Pending | none |
+
+##### Closure Evidence
+
+- none
+
+#### M6 - Keep root-only file content out of the IOC environment
+
+Origin: d11b3d3 / M6
+Identity History: none
+GitHub Issue: none
+Status: Not started
+
+##### Summary
+
+At commit 75b4f25, the system unit of `bin/setup-system-infra.bash` and the manual unit of `docs/INSTALL.md` load `/etc/procServ.d/site.env` and `/etc/procServ.d/<ioc>.conf` through `EnvironmentFile=`. Setup creates `/etc/procServ.d` as `root:ioc` with mode `2770`, so every `ioc` member can create and replace entries there, symbolic links included. The service manager reads an environment file with root privilege and follows a link. A member can therefore have the `KEY=VALUE` lines of a file that only root can read loaded into the processes of a unit, which run as `ioc-srv` and run the command that a member chose. The unit of every IOC reads `site.env`.
+
+A report received on 2026-12-28 states that a link at `<ioc>.conf` reproduced this on Debian 13, in a disposable container set up with `setup-system-infra.bash --full` from `master` of 2026-12-27: root owned the linked file with mode `0600`, and a line of it was in the environment of the main process of the unit. No run of this register has reproduced it, and that run covered neither Rocky Linux 8.10 nor `site.env`.
+
+##### Scope
+
+The two `EnvironmentFile=` lines of the system unit that setup installs and of the manual unit of `docs/INSTALL.md`, and a tracked check of that unit.
+
+Out of scope: the local unit, whose service manager reads with the rights of the user; the container backend, which does not load the conf as environment; and the right of `ioc` members to choose what runs as `ioc-srv`.
+
+##### Completion Criteria
+
+- On Rocky Linux 8.10 and Debian 13, with a symbolic link to a file that only root can read at `<ioc>.conf` or at `site.env`, no variable of that file reaches a process of the unit, after a restart too.
+- With regular files, an IOC starts and gets the variables of `site.env` and of its `<ioc>.conf`, the value of the conf over the site value, as `docs/adr/0003-site-environment-layer.md` states. The regular files are the conf as `ioc-runner install` places it (mode `0660`, group `ioc`) and a `site.env` that `ioc-srv` can read; the plan review decides whether a `site.env` that only root can read must keep working.
+- A system set up by the manual procedure of `docs/INSTALL.md` meets the two criteria above.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- D14: the entry and the fix are pushed together.
+- T6 runs on a Rocky Linux 8.10 and Debian 13 consumer pair from the party that owns them. Requesting it is a step of the plan and not a gate, because an Open gate would block M6 before T1 runs.
+
+##### Implementation Plan
+
+Plan Status: draft
+Plan Acceptance: none
+Implementation Authorization: none
+Superseded Plan Artifacts: none
+
+1. Reproduce both links on the unchanged unit on the two platforms; T1 records it.
+2. At plan review, choose how the unit gets the variables of the two files without root reading a file that a member can point elsewhere, what the unit does with a link (refuse the start or start without the file, with a journal message that names it), and whether a `site.env` that only root can read keeps working.
+3. Change the system unit and the manual unit. The `S16` contract of `tests/test-source-regression.bash` requires the `EnvironmentFile=` and `ExecStart=` lines to agree between the local and system templates, so change the local unit or that contract with them.
+4. Add to `tests/test-system-lifecycle.bash` a check that places the links of T1 and asserts the Expected Result of T2; T4 shows that it fails on the unchanged unit and passes on the changed one. With it, update `tests/reporting-counts.csv`.
+5. Look for other places where root reads or writes a file in a directory that `ioc` members can write, and report them.
+6. Run T2 to T5, then request a Gate consumer pair and run T6 on it; record them under Verification Results.
+7. Set the check-identity pin of `gate/drivers/control/suites.bash` to the value that T6 reports, as `gate/RUNBOOK.md` (Check-identity pin) describes.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Reproduction | On the unchanged tree, the run creates a root-owned mode `0600` file that holds a marker variable and the keys that a start needs. An account of the `ioc` group links it as `<ioc>.conf`, and in a second run as `site.env` beside a regular conf, and starts the unit with the sudo grant. The IOC command of the test writes the marker variable, by name, to a file that the account reads | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | The file holds the marker value |
+| T2 | Boundary | On the changed tree, for `<ioc>.conf` and then for `site.env`: a start with the link in place; then the regular file is restored, the unit starts, the link replaces the file while the unit runs, and the unit restarts. The file that the IOC command writes is removed before each start | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | No file that the IOC command writes holds the marker value, the journal of the unit names the linked file that it refused, and where the unit starts without that file, the IOC command writes its file without the marker |
+| T3 | Regular files | An IOC with the conf that `ioc-runner install` places (mode `0660`, group `ioc`) on the changed tree, once without `site.env` and once with a `site.env` that root owns with mode `0644` and that sets one key of its own and one key that the conf also sets; the IOC command writes these keys by name | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | The IOC starts, holds the variables of the files present, and holds the conf value of the shared key |
+| T4 | Tracked check | The new check of `tests/test-system-lifecycle.bash`, run on the unchanged tree and on the changed tree | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd and meet the preconditions of the system lifecycle suite, EPICS Base included | The check fails on the unchanged tree, on the marker value, and passes on the changed tree |
+| T5 | Documented steps | The manual procedure of `docs/INSTALL.md` on the changed tree as written, then the cases of T2 and one start with a regular conf and the `site.env` of T3 | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | The cases of T2 meet its Expected Result and the regular start meets that of T3 |
+| T6 | Suite matrix | The complete suite matrix of `gate/RUNBOOK.md` on the commit that holds the change | Rocky Linux 8.10 and Debian 13 Gate consumer pair | No suite record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the run fails only on the check identity |
+
+The size is nineteen runs: two of each of T1 to T4 and one of T5 on each platform, and one of T6 on the consumer pair. A run made Incomplete by the environment runs once more alone. The plan review chooses containers or a Gate consumer pair for T1 to T5; a Gate consumer pair for them adds a G row.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
+| T2 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
+| T3 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
+| T4 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
+| T5 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
+| T6 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
 
 ##### Closure Evidence
 
