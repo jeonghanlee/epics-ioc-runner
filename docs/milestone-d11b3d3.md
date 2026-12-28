@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M2 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: T1 to T6 have passed, and step 6 of its Implementation Plan, the change of the check-identity pin, is next. G1 is Complete (Closure Evidence of G1); the use of its consumer pair ended after T4, and both consumers are shut down.
+Next session entry point: M5 in `docs/milestone-d11b3d3.md` is Not started and Ready, and its plan is a draft: review and accept that plan, and record its authorization, before implementation. M2 and G1 are Complete, and M4 is Blocked on G2.
 
 ## Milestone
 
@@ -16,14 +16,14 @@ Next session entry point: M2 in `docs/milestone-d11b3d3.md` is In progress under
 | ID | Work unit | Type | Status | Ready | Deps | Done when / Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
-| M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | In progress | No | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results and the new check-identity pin has landed; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
+| M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Complete | No | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results and the new check-identity pin has landed; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 7 assigned work items (3 Complete, 1 In progress, 1 Not started, 1 Blocked, 1 Open).
+Milestone tally: 7 assigned work items (4 Complete, 1 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -615,7 +615,7 @@ Last Compared: 2026-12-26T23:16Z (2026-12-26 15:16 PST); remote update time 2026
 Origin: d11b3d3 / M2
 Identity History: none
 GitHub Issue: none
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -745,10 +745,10 @@ No replay is applied: every result is read from the native output of its run.
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
 | T1 | 2026-12-28T09:49Z (2026-12-28 01:49 PST) | Rocky Linux 8.10 consumer of G1 as installed from tag `1.5.0`, candidate tree 6f10f2a pushed without setup | Passed | `S06` 9 passed and 10 failed, the checks and the 135 chosen queries that the run table of M1 predicts for the unfixed glob policy; `S11` `FAIL` with `refusal found=1`; the root-run control passed; neither registration sequence was refused, and the unit of each recorded user id 0 |
-| T2 | 2026-12-28T10:06Z (2026-12-28 02:06 PST) | Rocky Linux 8.10 consumer recreated after T1, candidate tree 6f10f2a set up with `make setup` | Passed | `S06` 19 of 19 passed in 58 s and added no session line for its two accounts; 11 journal lines and 5306 audit lines name them; the consumer has no mailer, `mail_badpass` is not set and no mail spool remains for them; `S11` `PASS` with `refusal found=0`; the root-run control passed, and both sequences were refused at the first command with no entry and no record; the seven runner steps passed, the process ran as `ioc-srv`, and the pager refused the command after its control |
+| T2 | 2026-12-28T10:06Z (2026-12-28 02:06 PST) | Rocky Linux 8.10 consumer recreated after T1, candidate tree 6f10f2a set up with `make setup` | Passed | `S06` 19 of 19 passed in 58 s and added no session line for its two accounts, after a control that read a `runuser` session of a fixture account; 11 journal lines and 5306 audit lines name them; the consumer has no mailer, `mail_badpass` is not set and no mail spool remains for them; `S11` `PASS` with `refusal found=0`; the root-run control passed, and both sequences were refused at the first command with no entry and no record; the seven runner steps passed, the process ran as `ioc-srv`, and the pager refused the command after its control |
 | T3 | 2026-12-28T19:43Z (2026-12-28 11:43 PST) | Rocky Linux 8.10 consumer of T2 | Passed | With every `NOPASSWD:` removed from the installed policy and no terminal attached, each of the seven runner steps failed at a sudo call; the policy was restored to its SHA-256 of T2 |
 | T4 | 2026-12-28T19:44Z (2026-12-28 11:44 PST) | Rocky Linux 8.10 consumer of T2 | Passed | With `User=root` set by a drop-in for the unit of the test IOC, the `ioc-srv` check failed on `root` and the seven runner steps passed; the drop-in was removed |
-| T5 | 2026-12-28T10:10Z (2026-12-28 02:10 PST) | Debian 13 consumer, candidate tree 6f10f2a set up with `make setup` | Passed | `S06` 19 of 19 passed in 46 s and added no session line for its two accounts; 11 journal lines name them; the consumer runs no auditd and has no audit log; `mail_badpass` is set, there is no mailer and no mail spool remains for them; `S11` `PASS` on the regex form with the password demand; the root-run control passed, and both sequences were refused at the first command with no entry and no record; the seven runner steps passed, the process ran as `ioc-srv`, and the pager refused the command after its control |
+| T5 | 2026-12-28T10:10Z (2026-12-28 02:10 PST) | Debian 13 consumer, candidate tree 6f10f2a set up with `make setup` | Passed | `S06` 19 of 19 passed in 46 s and added no session line for its two accounts, after a control that read a `runuser` session of a fixture account; 11 journal lines name them; the consumer runs no auditd and has no audit log; `mail_badpass` is set, there is no mailer and no mail spool remains for them; `S11` `PASS` on the regex form with the password demand; the root-run control passed, and both sequences were refused at the first command with no entry and no record; the seven runner steps passed, the process ran as `ioc-srv`, and the pager refused the command after its control |
 | T6 | 2026-12-28T10:13Z (2026-12-28 02:13 PST) | Rocky Linux 8.10 and Debian 13 consumers after T2 and T5 | Passed | The six suite records of each host held no `FAIL`, `SKIP` or `SCRIPT_ERROR`, with 8 `NA` on Rocky Linux 8.10 and 5 on Debian 13; the only failure the driver reported was the check identity, `bdec1463425a167dbf3a9c5af4d837752403bb4f17803c7ecfc5b92a872c9fd7` on both hosts; the cross-host difference held only those `NA` checks (journal access policy, RHEL-family symlink setup, SELinux) |
 
 T1 ran with `ioc-runner` 1.5.0 (b4a9a17), `sudo-1.9.5p2-2.el8_10` and `systemd-239-82.el8_10.21`, on these bytes. The temporary scripts are not part of the tracked tree.
@@ -792,7 +792,8 @@ The use of both consumers ended after T4, and the party that owns them shut both
 
 ##### Closure Evidence
 
-- none
+- The change of step 6 landed as commit `0da4466510cbad1bdc71575177cb80712e2e367a` on `master`: `EXPECTED_IDENTITY_SHA256` in `gate/drivers/control/suites.bash` holds the value that T6 reported. Observed at 2026-12-28T20:35Z (2026-12-28 12:35 PST): after `git fetch`, `origin/master` named that commit, `git ls-remote origin refs/heads/master` printed the same commit, and `git diff --name-only HEAD origin/master` printed nothing. Recheck with `git fetch` and `git branch -r --contains 0da4466510cbad1bdc71575177cb80712e2e367a`, which names `origin/master`.
+- Every Completion Criterion is met: T1 to T6 under Verification Results, and the landing above.
 
 #### M3 - Keep the local lifecycle suite running without logrotate
 
