@@ -6,12 +6,13 @@
 
 - A member of the `ioc` group could make systemd load a file that only root
   can read into the environment of an IOC, by replacing `<ioc>.conf` or
-  `site.env` in `/etc/procServ.d` with a symbolic link. The system, local and
-  manual units no longer use `EnvironmentFile=`; they start
-  `ioc-runner launch-unit`, which reads both files as the user of the unit and
-  then executes procServ. A file that cannot be read or parsed refuses the
-  start: the unit ends as `failed` with status 186 and is not restarted, and
-  `ioc-runner start` prints the file and the reason.
+  `site.env` in `/etc/procServ.d` with a symbolic link. systemd also wrote each
+  line of that file with `=` and an invalid variable name to the journal as it
+  stands. The system, local and manual units no longer use `EnvironmentFile=`;
+  they start `ioc-runner launch-unit`, which reads both files as the user of the
+  unit and then executes procServ. A file that cannot be read or parsed refuses
+  the start: the unit ends as `failed` with status 186 and is not restarted,
+  and `ioc-runner start` prints the file and the reason. (#172)
 
 ### Migration
 
