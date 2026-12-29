@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M6 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: T1, T2, T3 and T5 have passed on the changed tree, which is committed together with this entry and not pushed (D14). The request for the consumer pair, in step 9 of its Implementation Plan, is next. `master` is not pushed while it holds the M6 entry without its tested fix (D14). M6 comes before the other unfinished work; M5 is Not started and Ready, M7 follows M6 (D20), and M4 is Blocked on G2.
+Next session entry point: M6 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: T1 to T7 have passed on commit 85a4c7b, and the check-identity pin of step 10 is set. Its commits are pushed together (D14); once `origin/master` holds them, record that landing under Closure Evidence, file and close the GitHub issue (D21), and then close M6. M6 comes before the other unfinished work; M5 is Not started and Ready, M7 follows M6 (D20), and M4 is Blocked on G2.
 
 ## Milestone
 
@@ -20,7 +20,7 @@ Next session entry point: M6 in `docs/milestone-d11b3d3.md` is In progress under
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
-| M6 | Keep root-only file content out of the IOC environment | Milestone | In progress | No | D1, D14, D15, D16, D17, D18, D19 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
+| M6 | Keep root-only file content out of the IOC environment | Milestone | In progress | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Name an unreadable site.env during install | Milestone | Not started | No | M6, D1, D20 | `install` names a `site.env` that the user of the unit cannot read and the repository change has landed; [detail](#m7---name-an-unreadable-siteenv-during-install) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
@@ -51,6 +51,7 @@ Milestone tally: 9 assigned work items (4 Complete, 1 In progress, 2 Not started
 | D18 | The driver runs of M6 use disposable systemd containers; the runs that need the lifecycle suites use the Gate consumer pair. | 2026-12-29 |
 | D19 | A start accepts the same grammar as `ioc-runner install` and refuses a line outside it. | 2026-12-29 |
 | D20 | M7 is done after M6 is pushed and before the next release, together with M5; it is not part of the M6 change. | 2026-12-29 |
+| D21 | The GitHub issue of M6 is filed after its fix has landed. | 2026-12-28 |
 
 ### Milestone Details
 
@@ -1031,6 +1032,7 @@ Out of scope: the container backend, which does not load the conf as environment
 - D17: the refusal.
 - D18: the environments of the runs.
 - D19: the accepted grammar.
+- D21: the GitHub issue.
 - T4, T6 and T7 run on a Rocky Linux 8.10 and Debian 13 consumer pair from the party that owns them. Requesting it is a step of the plan and not a gate, because an Open gate would block M6 before T1 runs.
 
 ##### Implementation Plan
@@ -1152,14 +1154,16 @@ No replay is applied: every result is read from the native output of its run.
 | T1 | 2026-12-29T07:25Z and 07:27Z (2026-12-28 23:25 and 23:27 PST) | Rocky Linux 8.10 and Debian 13 containers, unfixed tree fd299fc installed with `bin/run-setup-system-infra.bash --full` | Passed | The same verdicts on both platforms: `conf-link`, `site-link`, `conf-swap` and `site-swap` failed because the marker value arrived in the IOC of the shipped unit; `refusal-named`, `refusal-final` and `grammar-refusal` failed because the unit stayed active and named no file; both controls and the five other checks of claim B passed; each row of U1 to U7 failed, besides those, only the check that it names |
 | T2 | 2026-12-29T09:33Z and 09:35Z (2026-12-29 01:33 and 01:35 PST) | Rocky Linux 8.10 and Debian 13 containers, changed tree installed with `bin/run-setup-system-infra.bash --full` | Passed | On both platforms the four link checks passed; `refusal-final` found `failed`, status 186 and no restart in all four cases, and `refusal-named` a message that names the linked file and holds none of its content |
 | T3 | In the runs of T2 | The containers of T2 | Passed | On both platforms the argument list of `procServ` and the variables of the IOC are the ones that T1 kept; `precedence`, `site-absent` and both cases of `grammar-refusal` passed; `inspect-identity` passed on the changed unit and on the unit of the unfixed tree |
-| T4 | Not run | Consumer pair | Pending | none |
+| T4 | 2026-12-29T11:22Z to 12:01Z (2026-12-29 03:22 to 04:01 PST) | Rocky Linux 8.10 and Debian 13 consumers after T6 | Passed | On both platforms each of the rows R1 to R5 failed exactly the checks that the mutation table predicts, for the reasons that it names, with 412 checks recorded in each run; the driver then installed the unchanged tree again |
 | T5 | 2026-12-29T09:55Z and 09:56Z (2026-12-29 01:55 and 01:56 PST) | Rocky Linux 8.10 and Debian 13 containers, set up by the manual procedure of the changed `docs/INSTALL.md` | Passed | Every command block ended with status 0, and the checks gave the results of T2 and T3. Deviations: the SELinux commands were left out, because the containers have no active SELinux; on Rocky Linux 8.10 the policy file was copied, as the page says for its sudo |
-| T6 | Not run | Consumer pair | Pending | none |
-| T7 | Not run | Consumer pair | Pending | none |
+| T6 | 2026-12-29T10:57Z to 11:21Z (2026-12-29 02:57 to 03:21 PST) | Rocky Linux 8.10 and Debian 13 consumers after T7 | Passed | The six suite records of each host held no `FAIL`, `SKIP` or `SCRIPT_ERROR`, with 8 `NA` on Rocky Linux 8.10 and 5 on Debian 13; the only failure that the driver reported was the check identity, `4ecf1f9a7bf698a3f1dc0c9aeab055b6d0eac555930c27dbfe94df942ce0446e` on both hosts |
+| T7 | 2026-12-29T10:40Z to 10:56Z (2026-12-29 02:40 to 02:56 PST) | Rocky Linux 8.10 and Debian 13 consumers, commit 85a4c7b set up with `bin/run-setup-system-infra.bash --full` | Passed | Local lifecycle suite: 445 passed and 4 `NA` on Rocky Linux 8.10, 449 passed on Debian 13. System lifecycle suite: 412 passed on both. No check closed as `FAIL`, `SKIP` or `SCRIPT_ERROR` |
 
 T1 ran on `systemd-239-82.el8_10.21`, `procServ-2.7.0-11.el8` and `sudo-1.9.5p2-2.el8_10` on Rocky Linux 8.10, and on `systemd` 257.13-1~deb13u1, `procserv` 2.8.0-2 and `sudo` 1.9.16p2-3+deb13u9 on Debian 13. SHA-256 of the installed unit, the same on both: `280e46d5b24d90c30a3092a9da7bc0d143ad85601c697fcbaa47d92f3d5040e4`; of the driver: `d1370c016de5e33ce6e9ad4f713a8e829e1de6e43c494f241def547dcddc360f`. The driver is temporary and not part of the tracked tree.
 
 T2, T3 and T5 used the same driver and the same package builds, on the changed tree before its commit. SHA-256 of the changed files that they installed or followed: `bin/ioc-runner` `94aad2ab74e4d413475cc1845f31c07f06cb1457164b1deebc541535168dc9aa`, `bin/setup-system-infra.bash` `5da42b008f592f92eb3dcf85966a400f32b2438bc0d5f33e98a8d5cf3be5cbc0`, `docs/INSTALL.md` `eba88a70f92f68a6b0176e23be7cf3b4037566ae681f5e93c5873cdd66763fea`; of the installed unit after setup, the same on both platforms: `b6095367c641777912d2ff6d2b7c69eaed1a19e6c8600418d668548b360b3d31`. All three had passed with the same results between 07:59Z and 08:01Z on that day (2026-12-28 23:59 to 2026-12-29 00:01 PST), before `ioc-runner start` printed the reason of a refused start.
+
+T4, T6 and T7 ran on commit `85a4c7b69b124a6f636be73b1f8eac69a52a42a8`, on a consumer pair that its owning party created on 2026-12-29 from the image pair of baseline ref `1.5.0`: Rocky Linux 8.10 with `systemd-239-82.el8_10.21`, `sudo-1.9.5p2-2.el8_10` and SELinux enforcing, and Debian 13 with `systemd` 257.13-1~deb13u1 and `sudo` 1.9.16p2-3+deb13u9, both with `procServ` 2.9.0-dev of the image. SHA-256 of the installed unit, the same on both and after T4 as before: `5ae2394e912c3d1661ed6cd1b2fa438e236cea8290ec76ff57608623d1d9aaba`. T6 used the startup generator at revision `ee214dee` and `gate/startup-generator.release` (SHA-256 b92dd1e058117c0dd2c19611c43cb040e08b0bd8e312760632a27a2bb2660cec).
 
 Step 8, observed at 2026-12-29T09:08Z (2026-12-29 01:08 PST) in one container of each platform with the changed tree set up: a member placed a symbolic link to a root-only file at `/var/log/procserv/linked.log` beside a regular log, and root ran `logrotate -f /etc/logrotate.d/procserv` (3.14.0-6.el8 on Rocky Linux 8.10, 3.22.0-1 on Debian 13). The regular log was rotated; the linked file kept its size and no copy of it was made. Step 8 found no other place besides this one and `AssertFileNotEmpty=`; it was a reading of the unit templates and the scripts, not an exhaustive search.
 
