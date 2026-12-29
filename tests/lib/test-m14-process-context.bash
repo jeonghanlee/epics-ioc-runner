@@ -66,6 +66,20 @@ EOF
     chmod 0755 "${wrapper_dir}/ps"
 }
 
+# A simple unit is active before procServ listens: the launch command runs
+# first. Waits until a process listens on the socket path.
+function _m14_wait_for_listening_socket {
+    local path="$1" attempt
+
+    for (( attempt = 0; attempt < 100; attempt++ )); do
+        if ss -xl 2>/dev/null | grep -qF -- " ${path} "; then
+            return 0
+        fi
+        sleep 0.05
+    done
+    return 1
+}
+
 function _m14_wait_for_file {
     local target="$1"
     local attempt=0

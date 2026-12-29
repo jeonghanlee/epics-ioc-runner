@@ -835,12 +835,12 @@ systemd `NRestarts` remain unchanged.
 
 It also installs a dedicated configuration-parser probe through the shipped
 runner. The probe proves that install validation, runtime lookup, and the real
-systemd `EnvironmentFile` consumer agree for surrounding spaces and tabs,
+environment of the started IOC agree for surrounding spaces and tabs,
 single and double quotes, CRLF, empty values, embedded `=`, later duplicate
 values, and escaped regular-expression backslashes. Probe removal must leave
 no active unit or installed configuration.
 
-Both suites end with the loader-line step (local S42, system S37) from
+Both suites run the loader-line step (local S42, system S37) from
 `lib/test-loader-lines.bash`. A fixture child prints twelve lines that begin
 with `iocsh.bash: ` or `iocsh_elf.bash: `, an indented prefix, and an ordinary
 line, then exits 78. `start` must exit 1 and print the first ten loader lines
@@ -850,6 +850,18 @@ the real loader is started with `IOC_ARGS="-e <tree> st.cmd"` and a startup
 file naming a module that is not installed; `start` must exit 1 and print the
 refusal line of the log, which has no `ERROR` word. When that tree lacks
 `iocsh.bash` or `setEpicsEnv.bash`, those checks are SKIP.
+
+The system suite ends with step S38 from
+`lib/test-environment-file-boundary.bash`. A new account of the `ioc` group
+replaces the configuration of an IOC, and then `site.env`, with a symbolic
+link to a file that only root can read, and starts the unit through the sudo
+delegation. No variable of the file may reach the unit, the journal must name
+the refused file and none of its content, and the unit must end as `failed`
+with status 186 without a further start.
+
+| Entry point | When to run it | What the run needs |
+| :--- | :--- | :--- |
+| `bash tests/run-environment-file-series.bash --out <directory>` | After a change of `tests/lib/test-environment-file-boundary.bash`, of step `S35` or `S38`, or of the driver; a change of the launch command calls for the suite, not for this series | A disposable host that meets the preconditions of the system lifecycle suite, and a user with sudo rights; the driver replaces the installed system infrastructure and installs its own tree again at the end |
 
 ### 3. Error Handling (`test-error-handling.bash`)
 * **Interactive Protections**: Verifies safe aborts and infinite-loop prevention (EOF handling) during non-interactive piping (`< /dev/null`).
@@ -883,7 +895,8 @@ refusal line of the log, which has no `ERROR` word. When that tree lacks
   starting path is unenterable. Under effective UID 0 the group is NA.
 * **IOC_ARGS Configuration Contract**: Installs Local-mode configurations
   whose `IOC_ARGS` has one outer pair of double quotes or none, and requires
-  both to succeed and the deployed unit template to pass `${IOC_CMD} $IOC_ARGS`.
+  both to succeed and the deployed unit to pass `IOC_CMD` as one word, followed
+  by the words of `IOC_ARGS`.
   A single or double quote inside the value must be rejected with a message
   naming `IOC_ARGS`, leaving the installed configuration byte-identical, and
   `IOC_ARGS` in `site.env` must be rejected naming both.

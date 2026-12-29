@@ -385,6 +385,16 @@ Keep the three `StartLimit*` rows shown below in `[Unit]`. On systemd 239,
 `systemd-analyze verify` reports `Unknown lvalue` for `StartLimitIntervalSec`
 in `[Service]`, even when the command exits successfully.
 
+`ExecStart=` starts the installed `ioc-runner`, whose internal command
+`launch-unit` reads `site.env` and the IOC configuration as `ioc-srv` and then
+replaces itself with procServ. Deploy the
+[CLI wrapper](#cli-wrapper-and-bash-completion-deployment) before the first
+start. Do not load the two files with `EnvironmentFile=`: systemd reads such a
+file as root and follows a symbolic link, so a member of `ioc` could load a
+file that only root can read. A drop-in that replaces `ExecStart=` must start
+`launch-unit` as well. Its other commands, such as `ExecStartPre=`, do not
+receive the variables of the two files.
+
 
 ```bash
 PROCSERV_BIN=$(command -v procServ)
@@ -403,13 +413,12 @@ StartLimitAction=none
 Type=simple
 User=ioc-srv
 Group=ioc
-EnvironmentFile=-/etc/procServ.d/site.env
-EnvironmentFile=/etc/procServ.d/%i.conf
 RuntimeDirectory=procserv/%i
 RuntimeDirectoryMode=0770
 RuntimeDirectoryPreserve=restart
-ExecStart=${PROCSERV_BIN} --foreground --logfile=/var/log/procserv/%i.log --name=%i --ignore=^D^C --autorestartcmd='' --chdir=\${IOC_CHDIR} --port=\${IOC_PORT} \${IOC_CMD} \$IOC_ARGS
+ExecStart=/usr/local/bin/ioc-runner launch-unit /etc/procServ.d %i ${PROCSERV_BIN} --foreground --logfile=/var/log/procserv/%i.log --name=%i --ignore=^D^C --autorestartcmd=''
 SuccessExitStatus=0 1 2 15 143 SIGTERM SIGKILL
+RestartPreventExitStatus=186
 Restart=always
 RestartSec=2
 KillMode=mixed

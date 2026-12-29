@@ -1114,7 +1114,7 @@ function _unit_must_agree_block {
     # shellcheck disable=SC2016
     run_as_invoker awk '/<<EOF/{cap=1;buf="";next} cap&&/^[[:space:]]*EOF[[:space:]]*$/{if(buf~/Description=procServ for/){printf "%s",buf;exit} cap=0;next} cap{buf=buf $0 "\n"}' \
         "${source_file}" \
-        | sed 's/${procserv_bin}/@BIN@/g; s/${RESOLVED_PROCSERV_BIN}/@BIN@/g; s/${LOG_DIR}/@LOGDIR@/g; s/${SYSTEM_LOG_DIR}/@LOGDIR@/g' \
+        | sed 's/${procserv_bin}/@BIN@/g; s/${RESOLVED_PROCSERV_BIN}/@BIN@/g; s/${LOG_DIR}/@LOGDIR@/g; s/${SYSTEM_LOG_DIR}/@LOGDIR@/g; s/${runner_bin}/@RUNNER@/g; s/${RUNNER_SCRIPT_DEST}/@RUNNER@/g' \
         | grep -vE '^(Description=|Wants=|After=|UMask=|User=|Group=|WantedBy=)'
 }
 
@@ -1161,6 +1161,7 @@ function test_unit_template_contract {
         "StartLimitAction=none" \
         "Restart=always" \
         "RestartSec=2" \
+        "RestartPreventExitStatus=186" \
         "KillMode=mixed"; do
         if ! grep -qxF "${restart_row}" <<< "${runner_block}"; then
             restart_rows="missing:${restart_row}"
@@ -1214,6 +1215,7 @@ function _launch_arguments_contract {
     local extracted="empty"
     local agreement="differ"
     local render_tail="" render_args_line="" command_tail="agree"
+    local launch_append=""
     local fixed_values="present"
     local unit_ignore="present"
     local completion_opts=""
@@ -1229,8 +1231,13 @@ function _launch_arguments_contract {
     verify_state "nonempty" "${extracted}" \
         "${SUITE_ID}.S16.launch-arguments.extracted"
 
-    runner_seq=$(_launch_option_sequence "${runner_exec#ExecStart=}")
-    setup_seq=$(_launch_option_sequence "${setup_exec#ExecStart=}")
+    # Both units give procServ its fixed options, and launch_unit of the runner
+    # appends the ones that it reads from the configuration.
+    # shellcheck disable=SC2016  # The literal source text is the expected value.
+    launch_append=$(run_as_invoker grep -m1 -F '_lu_command+=("--chdir=' "${runner_script}" || true)
+    launch_append="${launch_append//\"/ }"
+    runner_seq=$(_launch_option_sequence "${runner_exec#ExecStart=} ${launch_append}")
+    setup_seq=$(_launch_option_sequence "${setup_exec#ExecStart=} ${launch_append}")
     render_seq=$(_launch_option_sequence "${render_format}")
     if [[ -n "${runner_seq}" && "${runner_seq}" == "${setup_seq}" \
           && "${runner_seq}" == "${render_seq}" ]]; then
@@ -1242,8 +1249,9 @@ function _launch_arguments_contract {
     verify_state "agree" "${agreement}" \
         "${SUITE_ID}.S16.launch-arguments.must-agree"
 
-    # The IOC command follows the options in every rendering: both units end
-    # with ${IOC_CMD} as one word and $IOC_ARGS split into words, and the s6
+    # The IOC command follows the options in every rendering: both units start
+    # launch-unit, which appends IOC_CMD as one word and the words of IOC_ARGS
+    # after the options, and the s6
     # render ends with the quoted IOC_CMD followed by each IOC_ARGS word that
     # render_s6_service reads from the configuration and quotes separately.
     # shellcheck disable=SC2016,SC1003  # The literal source text is the expected value.
@@ -1255,10 +1263,13 @@ function _launch_arguments_contract {
         render_args_line="${render_args_line#"${render_args_line%%[![:space:]]*}"}"
     fi
     # shellcheck disable=SC2016,SC1003  # The literal source text is the expected value.
-    if [[ "${runner_exec}" != *' \${IOC_CMD} \$IOC_ARGS' ]]; then
+    if [[ "${runner_exec}" != 'ExecStart=${runner_bin} launch-unit ${CONF_DIR} %i ${procserv_bin} --foreground '* ]]; then
         command_tail="differ:runner-unit"
-    elif [[ "${setup_exec}" != *' \${IOC_CMD} \$IOC_ARGS' ]]; then
+    elif [[ "${setup_exec}" != 'ExecStart=${RUNNER_SCRIPT_DEST} launch-unit ${CONF_DIR} %i ${RESOLVED_PROCSERV_BIN} --foreground '* ]]; then
         command_tail="differ:setup-unit"
+    elif [[ "${launch_append}" != *' ${_lu_vars[IOC_CMD]} )' ]] \
+        || ! run_as_invoker grep -qF -- '_lu_command+=("${_lu_ioc_args[@]}")' "${runner_script}"; then
+        command_tail="differ:launch-unit"
     elif [[ "${render_format}" != *' --port=%s %s%s\n" \' ]]; then
         command_tail="differ:s6-render-format"
     elif [[ "${render_args_line}" != '"${quoted_args}"' ]]; then

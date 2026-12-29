@@ -51,8 +51,11 @@ The linked pages give configuration values, command syntax, and procedures.
   values; the per-IOC configuration overrides matching keys. See
   [network environment](NETWORK_ENV.md).
 - **EnvironmentFile:** A systemd directive that loads environment
-  assignments from a file. The runner's systemd templates load `site.env`
-  before the per-IOC configuration.
+  assignments from a file. The runner's systemd templates do not use it;
+  `launch-unit` reads `site.env` before the per-IOC configuration.
+- **launch-unit:** The internal `ioc-runner` command that the systemd
+  templates start. It reads the configuration files as the user of the unit
+  and then executes procServ.
 - **Template unit:** The shared `epics-@.service` definition used to run IOC
   services under systemd.
 - **Unit instance:** A named use of the template, such as

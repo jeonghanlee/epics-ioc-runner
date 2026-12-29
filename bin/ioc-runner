@@ -374,6 +374,208 @@ function set_detach_key {
     DETACH_KEY_SET=1
 }
 
+# Parse the bounded configuration grammar shared by validation and runtime
+# lookups. This is an EnvironmentFile-compatible subset, not shell syntax:
+# assignments are single-line KEY=VALUE pairs, comments begin with '#', keys
+# are environment identifiers, and values are unquoted or enclosed by one
+# matching pair of single or double quotes. Surrounding whitespace is removed
+# before outer quotes. Duplicate keys use the last assignment, matching
+# systemd EnvironmentFile behavior. No configuration text is ever executed.
+#
+# A doubled backslash inside double quotes is decoded to one literal backslash,
+# matching both supported systemd versions. Other backslash forms and
+# continuations are outside this subset.
+function parse_conf_file {
+    local conf_file="$1"
+    local -n result_map="$2"
+    local display_name="${3:-$1}"
+    local line=""
+    local normalized=""
+    local key=""
+    local val=""
+    local inner=""
+    local decoded=""
+    local pair=""
+    local line_number=0
+    local index=0
+
+    result_map=()
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        line_number=$((line_number + 1))
+        line="${line%$'\r'}"
+        normalized="${line#"${line%%[![:blank:]]*}"}"
+        normalized="${normalized%"${normalized##*[![:blank:]]}"}"
+
+        if [[ -z "${normalized}" || "${normalized}" == \#* ]]; then
+            continue
+        fi
+        if [[ "${normalized}" != *=* ]]; then
+            printf "Error: Unsupported configuration syntax in %s at line %d.\n" \
+                "${display_name}" "${line_number}" >&2
+            return 2
+        fi
+
+        key="${normalized%%=*}"
+        val="${normalized#*=}"
+        key="${key#"${key%%[![:blank:]]*}"}"
+        key="${key%"${key##*[![:blank:]]}"}"
+        val="${val#"${val%%[![:blank:]]*}"}"
+        val="${val%"${val##*[![:blank:]]}"}"
+
+        if [[ ! "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            printf "Error: Unsupported configuration key in %s at line %d.\n" \
+                "${display_name}" "${line_number}" >&2
+            return 2
+        fi
+
+        if [[ "${val}" == \"* || "${val}" == \'* ]]; then
+            if (( ${#val} < 2 )) || [[ "${val: -1}" != "${val:0:1}" ]]; then
+                printf "Error: Unmatched configuration quote in %s at line %d.\n" \
+                    "${display_name}" "${line_number}" >&2
+                return 2
+            fi
+            inner="${val:1:${#val}-2}"
+            if [[ "${val:0:1}" == "'" ]]; then
+                if [[ "${inner}" == *"'"* ]]; then
+                    printf "Error: Unsupported configuration quote in %s at line %d.\n" \
+                        "${display_name}" "${line_number}" >&2
+                    return 2
+                fi
+                if [[ "${inner}" == *\\* ]]; then
+                    printf "Error: Unsupported configuration escape in %s at line %d.\n" \
+                        "${display_name}" "${line_number}" >&2
+                    return 2
+                fi
+            else
+                index=0
+                decoded=""
+                while (( index < ${#inner} )); do
+                    if [[ "${inner:index:1}" == "\\" ]]; then
+                        if (( index + 1 >= ${#inner} )); then
+                            printf "Error: Unsupported configuration escape in %s at line %d.\n" \
+                                "${display_name}" "${line_number}" >&2
+                            return 2
+                        fi
+                        pair="${inner:index:2}"
+                        if [[ "${pair}" != "\\\\" ]]; then
+                            printf "Error: Unsupported configuration escape in %s at line %d.\n" \
+                                "${display_name}" "${line_number}" >&2
+                            return 2
+                        fi
+                        decoded+="\\"
+                        index=$((index + 2))
+                        continue
+                    fi
+                    if [[ "${inner:index:1}" == '"' ]]; then
+                        printf "Error: Unsupported configuration quote in %s at line %d.\n" \
+                            "${display_name}" "${line_number}" >&2
+                        return 2
+                    fi
+                    decoded+="${inner:index:1}"
+                    index=$((index + 1))
+                done
+                inner="${decoded}"
+            fi
+            val="${inner}"
+        elif [[ "${val}" == *"'"* || "${val}" == *'"'* || "${val}" == *\\* ]]; then
+            printf "Error: Unsupported configuration value in %s at line %d.\n" \
+                "${display_name}" "${line_number}" >&2
+            return 2
+        fi
+
+        # shellcheck disable=SC2034
+        result_map["${key}"]="${val}"
+    done < "${conf_file}"
+}
+
+# --- Unit Launch Command ---
+# Values of the launch keys (IOC_CHDIR, IOC_PORT, IOC_CMD, IOC_ARGS) and of the
+# identity keys hold only these characters.
+declare -gr LAUNCH_VALUE_PATTERN='^[a-zA-Z0-9_./: -]+$'
+# Exit status of a refused start. The units list it in RestartPreventExitStatus=
+# and not in SuccessExitStatus=, so the unit ends as failed and is not restarted.
+declare -gr LAUNCH_REFUSED_STATUS=186
+
+function refuse_launch {
+    printf "Error: IOC '%s' is not started: %s\n" "$1" "$2" >&2
+    exit "${LAUNCH_REFUSED_STATUS}"
+}
+
+# Internal command of the systemd units, run as the user of the unit:
+#   launch-unit <conf-dir> <ioc-name> <procServ> <procServ option>...
+# Reads the optional site.env and then <ioc-name>.conf, exports their variables
+# with the later file over the earlier one, and replaces itself with procServ.
+# The service manager would read both files as root and follow a symbolic link,
+# so a unit that loaded them itself would give an ioc member the content of a
+# file that only root can read. No configuration text is executed or printed.
+#
+# The locals carry a prefix because the variables of the files are set in this
+# shell. A name that Bash owns or changes on exec goes through env(1) instead,
+# and env removes the names that Bash adds to the environment of a program.
+function launch_unit {
+    local _lu_conf_dir="${1:-}"
+    local _lu_ioc="${2:-}"
+    local _lu_procserv="${3:-}"
+    local _lu_file="" _lu_key=""
+    local -A _lu_vars=() _lu_file_vars=()
+    local -a _lu_command=() _lu_ioc_args=() _lu_env=()
+
+    if [[ $# -lt 3 || "${_lu_conf_dir}" != /* || -z "${_lu_ioc}" \
+          || "${_lu_procserv}" != /* || "${_lu_procserv}" == *=* ]]; then
+        refuse_launch "${_lu_ioc}" "launch-unit is an internal command of the systemd units"
+    fi
+    _lu_command=("${@:3}")
+
+    for _lu_file in "${_lu_conf_dir}/site.env" "${_lu_conf_dir}/${_lu_ioc}.conf"; do
+        # Only an absent site.env is optional; a link without a readable target
+        # is refused like any other unreadable file.
+        if [[ "${_lu_file}" == */site.env && ! -e "${_lu_file}" && ! -L "${_lu_file}" ]]; then
+            continue
+        fi
+        if [[ ! -f "${_lu_file}" || ! -r "${_lu_file}" ]]; then
+            refuse_launch "${_lu_ioc}" "the user of the unit cannot read ${_lu_file} as a regular file"
+        fi
+        if ! parse_conf_file "${_lu_file}" _lu_file_vars; then
+            refuse_launch "${_lu_ioc}" "${_lu_file} is outside the configuration grammar"
+        fi
+        for _lu_key in "${!_lu_file_vars[@]}"; do
+            _lu_vars["${_lu_key}"]="${_lu_file_vars[${_lu_key}]}"
+        done
+    done
+
+    for _lu_key in IOC_CHDIR IOC_PORT IOC_CMD IOC_ARGS; do
+        if [[ -z "${_lu_vars[${_lu_key}]:-}" ]]; then
+            [[ "${_lu_key}" == "IOC_ARGS" ]] && continue
+            refuse_launch "${_lu_ioc}" "${_lu_key} is missing or empty in ${_lu_file}"
+        fi
+        if [[ ! "${_lu_vars[${_lu_key}]}" =~ ${LAUNCH_VALUE_PATTERN} ]]; then
+            refuse_launch "${_lu_ioc}" "${_lu_key} holds an illegal character (${_lu_file})"
+        fi
+    done
+
+    # IOC_CMD stays one argument and IOC_ARGS splits at spaces. The pattern
+    # above leaves no character that the shell could expand further.
+    # shellcheck disable=SC2206
+    _lu_ioc_args=(${_lu_vars[IOC_ARGS]:-})
+    _lu_command+=("--chdir=${_lu_vars[IOC_CHDIR]}" "--port=${_lu_vars[IOC_PORT]}" "${_lu_vars[IOC_CMD]}")
+    _lu_command+=("${_lu_ioc_args[@]}")
+
+    for _lu_key in "${!_lu_vars[@]}"; do
+        if [[ "${_lu_key}" =~ ^(_|_lu_.*|PWD|OLDPWD|SHLVL|BASH.*|FUNCNAME|DIRSTACK|GROUPS|PIPESTATUS)$ ]] \
+            || ! unset -v "${_lu_key}" 2>/dev/null; then
+            _lu_env+=("${_lu_key}=${_lu_vars[${_lu_key}]}")
+        else
+            # A locale that the host lacks makes Bash print a warning here.
+            export "${_lu_key}=${_lu_vars[${_lu_key}]}" 2>/dev/null
+        fi
+    done
+    exec /usr/bin/env -u PWD -u OLDPWD -u SHLVL -u _ "${_lu_env[@]}" "${_lu_command[@]}"
+}
+
+if [[ "${1:-}" == "launch-unit" ]]; then
+    launch_unit "${@:2}"
+fi
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --local|--user)
@@ -496,7 +698,7 @@ if [[ "${EXEC_MODE}" == "system" && "${RUN_DIR}" != "/run/procserv" ]]; then
     exit 1
 fi
 
-# The conf directory is baked into EnvironmentFile= lines and used in
+# The conf directory is baked into the ExecStart= line of the unit and used in
 # globs; a relative or whitespace value corrupts both (#109).
 if [[ "${CONF_DIR}" != /* || "${CONF_DIR}" == *[[:space:]]* ]]; then
     printf "Error: resolved configuration directory '%s' must be an absolute path with no whitespace.\n" "${CONF_DIR}" >&2
@@ -726,7 +928,12 @@ function resolve_effective_launch_command {
         return 1
     fi
 
-    if [[ "${exec_start}" =~ path=([^[:space:];]+) ]]; then
+    # The unit starts the runner, whose launch-unit command names procServ as
+    # its third argument. A host where only the runner was updated keeps the
+    # earlier unit, which starts procServ itself.
+    if [[ "${exec_start}" =~ [[:space:]]launch-unit[[:space:]]+[^[:space:]\;]+[[:space:]]+[^[:space:]\;]+[[:space:]]+([^[:space:]\;]+) ]]; then
+        procserv_path="${BASH_REMATCH[1]}"
+    elif [[ "${exec_start}" =~ path=([^[:space:];]+) ]]; then
         procserv_path="${BASH_REMATCH[1]}"
     elif [[ "${exec_start}" =~ ^([^[:space:];]+) ]]; then
         procserv_path="${BASH_REMATCH[1]}"
@@ -903,6 +1110,14 @@ function deploy_local_template {
 
     resolve_procserv_tool
     local procserv_bin="${PROCSERV_TOOL_PATH}"
+    # The unit starts this same runner, which reads the configuration.
+    local runner_bin=""
+    runner_bin=$(readlink -f -- "${BASH_SOURCE[0]}") || runner_bin=""
+    if [[ "${runner_bin}" != /* || ! -x "${runner_bin}" || "${runner_bin}" == *[[:space:]%\$\\\"\']* ]]; then
+        printf "Error: the user systemd template cannot name the runner path '%s'.\n" "${runner_bin}" >&2
+        printf "       Install ioc-runner as an executable file at a path without spaces, quotes, '%%', '\$' or '\\\\'.\n" >&2
+        exit 1
+    fi
 
     mkdir -p "${SYSTEMD_DIR}"
 
@@ -930,13 +1145,12 @@ StartLimitAction=none
 [Service]
 Type=simple
 UMask=0027
-EnvironmentFile=-${CONF_DIR}/site.env
-EnvironmentFile=${CONF_DIR}/%i.conf
 RuntimeDirectory=procserv/%i
 RuntimeDirectoryMode=0770
 RuntimeDirectoryPreserve=restart
-ExecStart=${procserv_bin} --foreground --logfile=${LOG_DIR}/%i.log --name=%i --ignore=^D^C --autorestartcmd='' --chdir=\${IOC_CHDIR} --port=\${IOC_PORT} \${IOC_CMD} \$IOC_ARGS
+ExecStart=${runner_bin} launch-unit ${CONF_DIR} %i ${procserv_bin} --foreground --logfile=${LOG_DIR}/%i.log --name=%i --ignore=^D^C --autorestartcmd=''
 SuccessExitStatus=0 1 2 15 143 SIGTERM SIGKILL
+RestartPreventExitStatus=186
 Restart=always
 RestartSec=2
 KillMode=mixed
@@ -1167,120 +1381,6 @@ EOF
     fi
 
     advise_local_linger
-}
-
-# Parse the bounded configuration grammar shared by validation and runtime
-# lookups. This is an EnvironmentFile-compatible subset, not shell syntax:
-# assignments are single-line KEY=VALUE pairs, comments begin with '#', keys
-# are environment identifiers, and values are unquoted or enclosed by one
-# matching pair of single or double quotes. Surrounding whitespace is removed
-# before outer quotes. Duplicate keys use the last assignment, matching
-# systemd EnvironmentFile behavior. No configuration text is ever executed.
-#
-# A doubled backslash inside double quotes is decoded to one literal backslash,
-# matching both supported systemd versions. Other backslash forms and
-# continuations are outside this subset.
-function parse_conf_file {
-    local conf_file="$1"
-    local -n result_map="$2"
-    local display_name="${3:-$1}"
-    local line=""
-    local normalized=""
-    local key=""
-    local val=""
-    local inner=""
-    local decoded=""
-    local pair=""
-    local line_number=0
-    local index=0
-
-    result_map=()
-    while IFS= read -r line || [[ -n "${line}" ]]; do
-        line_number=$((line_number + 1))
-        line="${line%$'\r'}"
-        normalized="${line#"${line%%[![:blank:]]*}"}"
-        normalized="${normalized%"${normalized##*[![:blank:]]}"}"
-
-        if [[ -z "${normalized}" || "${normalized}" == \#* ]]; then
-            continue
-        fi
-        if [[ "${normalized}" != *=* ]]; then
-            printf "Error: Unsupported configuration syntax in %s at line %d.\n" \
-                "${display_name}" "${line_number}" >&2
-            return 2
-        fi
-
-        key="${normalized%%=*}"
-        val="${normalized#*=}"
-        key="${key#"${key%%[![:blank:]]*}"}"
-        key="${key%"${key##*[![:blank:]]}"}"
-        val="${val#"${val%%[![:blank:]]*}"}"
-        val="${val%"${val##*[![:blank:]]}"}"
-
-        if [[ ! "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-            printf "Error: Unsupported configuration key in %s at line %d.\n" \
-                "${display_name}" "${line_number}" >&2
-            return 2
-        fi
-
-        if [[ "${val}" == \"* || "${val}" == \'* ]]; then
-            if (( ${#val} < 2 )) || [[ "${val: -1}" != "${val:0:1}" ]]; then
-                printf "Error: Unmatched configuration quote in %s at line %d.\n" \
-                    "${display_name}" "${line_number}" >&2
-                return 2
-            fi
-            inner="${val:1:${#val}-2}"
-            if [[ "${val:0:1}" == "'" ]]; then
-                if [[ "${inner}" == *"'"* ]]; then
-                    printf "Error: Unsupported configuration quote in %s at line %d.\n" \
-                        "${display_name}" "${line_number}" >&2
-                    return 2
-                fi
-                if [[ "${inner}" == *\\* ]]; then
-                    printf "Error: Unsupported configuration escape in %s at line %d.\n" \
-                        "${display_name}" "${line_number}" >&2
-                    return 2
-                fi
-            else
-                index=0
-                decoded=""
-                while (( index < ${#inner} )); do
-                    if [[ "${inner:index:1}" == "\\" ]]; then
-                        if (( index + 1 >= ${#inner} )); then
-                            printf "Error: Unsupported configuration escape in %s at line %d.\n" \
-                                "${display_name}" "${line_number}" >&2
-                            return 2
-                        fi
-                        pair="${inner:index:2}"
-                        if [[ "${pair}" != "\\\\" ]]; then
-                            printf "Error: Unsupported configuration escape in %s at line %d.\n" \
-                                "${display_name}" "${line_number}" >&2
-                            return 2
-                        fi
-                        decoded+="\\"
-                        index=$((index + 2))
-                        continue
-                    fi
-                    if [[ "${inner:index:1}" == '"' ]]; then
-                        printf "Error: Unsupported configuration quote in %s at line %d.\n" \
-                            "${display_name}" "${line_number}" >&2
-                        return 2
-                    fi
-                    decoded+="${inner:index:1}"
-                    index=$((index + 1))
-                done
-                inner="${decoded}"
-            fi
-            val="${inner}"
-        elif [[ "${val}" == *"'"* || "${val}" == *'"'* || "${val}" == *\\* ]]; then
-            printf "Error: Unsupported configuration value in %s at line %d.\n" \
-                "${display_name}" "${line_number}" >&2
-            return 2
-        fi
-
-        # shellcheck disable=SC2034
-        result_map["${key}"]="${val}"
-    done < "${conf_file}"
 }
 
 # Return 0 for a present key (including an empty value), 1 for a missing key,
@@ -1587,6 +1687,45 @@ function print_loader_lines {
     fi
 }
 
+# True when launch-unit refused the start of the unit, so that no procServ ran
+# and the IOC log holds no reason.
+function unit_refused_launch {
+    local properties=""
+
+    properties=$(run_systemctl show "$1" --property=ActiveState,ExecMainStatus 2>/dev/null || true)
+    [[ "${properties}" == *"ActiveState=failed"* \
+        && $'\n'"${properties}"$'\n' == *$'\n'"ExecMainStatus=${LAUNCH_REFUSED_STATUS}"$'\n'* ]]
+}
+
+# Prints why launch-unit refused the start. In local mode the caller is the
+# user of the unit, so the same command, with true in the place of procServ,
+# gives the same answer. In system mode the messages are in the journal, which
+# an ordinary operator reads through the delegated status command.
+function print_launch_refusal {
+    local unit="$1"
+    local main_pid="" reason=""
+    local show_command="systemctl status ${unit}"
+
+    if [[ "${EXEC_MODE}" == "local" ]]; then
+        show_command="systemctl --user status ${unit}"
+        reason=$( (launch_unit "${CONF_DIR}" "${IOC_NAME}" /usr/bin/true) 2>&1 >/dev/null || true)
+    else
+        main_pid=$(run_systemctl show "${unit}" --property=ExecMainPID --value 2>/dev/null || true)
+        if (( EUID == 0 )); then
+            reason=$("${SYSTEMCTL_BIN}" status "${unit}" 2>/dev/null || true)
+        else
+            show_command="sudo ${SYSTEMCTL_BIN} status ${unit}"
+            reason=$(sudo -n "${SYSTEMCTL_BIN}" status "${unit}" 2>/dev/null || true)
+        fi
+        reason=$(sed -n "s/^.*\[${main_pid:-none}\]: \(Error: .*\)$/\1/p" <<< "${reason}")
+    fi
+    printf "\nError: IOC '%s' was not started: its configuration was refused.\n" "${IOC_NAME}" >&2
+    if [[ -n "${reason}" ]]; then
+        printf "%s\n" "${reason}" | sed 's/^/    /' >&2
+    fi
+    printf "  -> Correct the file, then start the IOC again. Show the unit: %s\n" "${show_command}" >&2
+}
+
 function print_log_file_hint {
     local log_file="$1"
     local mode_flag=""
@@ -1825,7 +1964,7 @@ function validate_conf {
     local key val
     for key in "IOC_USER" "IOC_GROUP" "IOC_CHDIR" "IOC_PORT" "IOC_CMD" "IOC_ARGS"; do
         val="${conf_vars[${key}]:-}"
-        if [[ -n "${val}" && ! "${val}" =~ ^[a-zA-Z0-9_./:\ -]+$ ]]; then
+        if [[ -n "${val}" && ! "${val}" =~ ${LAUNCH_VALUE_PATTERN} ]]; then
             printf "Error: Illegal characters detected in variable %s\n" "${key}" >&2
             error_count=$((error_count + 1))
             case "${key}" in
@@ -1978,7 +2117,7 @@ function validate_conf {
         non-writable|ready)
             if [[ -n "${cmd}" && "${cmd}" == *[[:space:]]* ]]; then
                 printf "Error: IOC_CMD must be a single word: '%s'\n" "${cmd}" >&2
-                printf "  Hint: systemd expands \${IOC_CMD} as ONE argument; put the arguments in IOC_ARGS.\n" >&2
+                printf "  Hint: IOC_CMD is passed as ONE argument; put the arguments in IOC_ARGS.\n" >&2
                 error_count=$((error_count + 1))
             elif [[ -n "${cmd}" ]]; then
                 read -r exec_bin _ <<< "${cmd}"
@@ -2658,7 +2797,7 @@ function do_install {
 
     # Exactly one daemon-reload. System mode keeps its unconditional reload;
     # local mode reloads only when a unit file actually changed (the .conf is
-    # an EnvironmentFile read at service start, not a unit, so it needs none).
+    # a file that launch-unit reads at service start, not a unit, so it needs none).
     # Container mode renders the s6 service directory from the installed conf
     # and asks s6-svscan to rescan so a new service gets its supervisor.
     if [[ "${EXEC_MODE}" == "system" ]]; then
@@ -3675,6 +3814,10 @@ function do_start_restart {
     local marker_seen=0 marker_abs=0
     local post_marker_offset=0 marker_inode="" marker_tailhash="" marker_check=""
     while [[ ${SECONDS} -lt ${deadline} ]]; do
+        if unit_refused_launch "${unit}"; then
+            print_launch_refusal "${unit}"
+            exit 1
+        fi
         scan_offset=$(resolve_scan_offset "${log_file}" "${log_start_offset}" "${log_start_inode}" "${log_start_tailhash}")
         signals=$(read_startup_signals "${log_file}" "${scan_offset}" "${effective_patterns}" \
             "${scan_child_pid}" "${ignored_child_pid}")

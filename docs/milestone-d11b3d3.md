@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M6 in `docs/milestone-d11b3d3.md` is Not started and Ready, and its plan is a draft: review and accept that plan, and record its authorization, before implementation. `master` is not pushed while it holds the M6 entry without its tested fix (D14). M6 comes before the other unfinished work; M5 is Not started and Ready, and M4 is Blocked on G2.
+Next session entry point: M6 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: T1, T2, T3 and T5 have passed on the changed tree, which is committed together with this entry and not pushed (D14). The request for the consumer pair, in step 9 of its Implementation Plan, is next. `master` is not pushed while it holds the M6 entry without its tested fix (D14). M6 comes before the other unfinished work; M5 is Not started and Ready, M7 follows M6 (D20), and M4 is Blocked on G2.
 
 ## Milestone
 
@@ -20,11 +20,12 @@ Next session entry point: M6 in `docs/milestone-d11b3d3.md` is Not started and R
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
-| M6 | Keep root-only file content out of the IOC environment | Milestone | Not started | Yes | D14 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
+| M6 | Keep root-only file content out of the IOC environment | Milestone | In progress | No | D1, D14, D15, D16, D17, D18, D19 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
+| M7 | Name an unreadable site.env during install | Milestone | Not started | No | M6, D1, D20 | `install` names a `site.env` that the user of the unit cannot read and the repository change has landed; [detail](#m7---name-an-unreadable-siteenv-during-install) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 8 assigned work items (4 Complete, 2 Not started, 1 Blocked, 1 Open).
+Milestone tally: 9 assigned work items (4 Complete, 1 In progress, 2 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -44,6 +45,12 @@ Milestone tally: 8 assigned work items (4 Complete, 2 Not started, 1 Blocked, 1 
 | D12 | `S06` uses an account that already holds the name of a probe account after `id` shows the groups that the contract needs, and does not remove it. | 2026-12-25 |
 | D13 | For G1, the acceptance of the consumer pair counts although its output was captured with `script -c` and not in the child terminal that Preconditions 1 of `gate/RUNBOOK.md` describes. The capture form of release Gate evidence is not decided here. | 2026-12-27 |
 | D14 | `master` is not pushed while it holds the M6 entry without the tested fix of M6; the entry and the fix are pushed together. | 2026-12-28 |
+| D15 | An internal launch command of `ioc-runner`, run as the user of the unit, reads `site.env` and `<ioc>.conf` and then executes `procServ`; the units load neither file. | 2026-12-29 |
+| D16 | The local unit starts the same launch command as the system unit, and `S16` keeps comparing the two templates. | 2026-12-29 |
+| D17 | The launch command refuses the start when `<ioc>.conf` or an existing `site.env` cannot be read or parsed: it names the file and exits with status 186, which `RestartPreventExitStatus=` holds. | 2026-12-29 |
+| D18 | The driver runs of M6 use disposable systemd containers; the runs that need the lifecycle suites use the Gate consumer pair. | 2026-12-29 |
+| D19 | A start accepts the same grammar as `ioc-runner install` and refuses a line outside it. | 2026-12-29 |
+| D20 | M7 is done after M6 is pushed and before the next release, together with M5; it is not part of the M6 change. | 2026-12-29 |
 
 ### Milestone Details
 
@@ -985,31 +992,215 @@ The size is four runs of T1, two for each form. A run made Incomplete by the env
 Origin: d11b3d3 / M6
 Identity History: none
 GitHub Issue: none
-Status: Not started
+Status: In progress
 
 ##### Summary
 
 At commit 75b4f25, the system unit of `bin/setup-system-infra.bash` and the manual unit of `docs/INSTALL.md` load `/etc/procServ.d/site.env` and `/etc/procServ.d/<ioc>.conf` through `EnvironmentFile=`. Setup creates `/etc/procServ.d` as `root:ioc` with mode `2770`, so every `ioc` member can create and replace entries there, symbolic links included. The service manager reads an environment file with root privilege and follows a link. A member can therefore have the `KEY=VALUE` lines of a file that only root can read loaded into the processes of a unit, which run as `ioc-srv` and run the command that a member chose. The unit of every IOC reads `site.env`.
 
-A report received on 2026-12-28 states that a link at `<ioc>.conf` reproduced this on Debian 13, in a disposable container set up with `setup-system-infra.bash --full` from `master` of 2026-12-27: root owned the linked file with mode `0600`, and a line of it was in the environment of the main process of the unit. No run of this register has reproduced it, and that run covered neither Rocky Linux 8.10 nor `site.env`.
+Observed on 2026-12-29 (2026-12-28 PST) in disposable systemd containers set up with `bin/run-setup-system-infra.bash --full` from the unfixed tree, with the same results on Rocky Linux 8.10 (systemd 239-82.el8_10.21) and Debian 13 (systemd 257.13-1~deb13u1):
+
+- A unit that carries the two `EnvironmentFile=` lines and the `AssertFileNotEmpty=` line of the shipped unit, and writes its environment instead of starting `procServ`, received a variable of a root-owned mode `0600` file that a member had linked, at `<ioc>.conf` and at `site.env`. T1 reproduces this on the shipped unit.
+- With `Restart=always` and no start limit, a unit whose command exits with a status of `SuccessExitStatus=` was restarted without end. With status 78, which is not in that list, and `RestartPreventExitStatus=78`, it ended as `failed` with no restart.
+- `procServ` 2.8.0 on Debian 13 ends with the last exit status of its IOC; `procServ` 2.7.0 on Rocky Linux 8.10 does not. After an IOC had ended once with status 78 and `procServ` then received `SIGTERM`, a unit with `RestartPreventExitStatus=78` stayed `failed` on Debian 13, and one with 186 was restarted. D17 therefore uses 186.
+- The shipped unit started `procServ` with a regular conf and stayed active.
+- Of 35 configuration lines, `parse_conf_file` and the service manager read 29 with the same value. `parse_conf_file` refused the other six. The service manager ignores three of those (a `;` comment, a line without `=`, an `export` prefix) and takes a value from three (a backslash or a quote inside an unquoted value, text after a closing quote).
+- An IOC of the shipped unit starts without the variables `PWD`, `OLDPWD`, `SHLVL` and `_`; a Bash script that changed its directory passed `PWD`, `OLDPWD` and `SHLVL` to the program that it executed.
 
 ##### Scope
 
-The two `EnvironmentFile=` lines of the system unit that setup installs and of the manual unit of `docs/INSTALL.md`, and a tracked check of that unit.
+- An internal launch command of `bin/ioc-runner` that reads the two files as the user of the unit and then executes `procServ`.
+- The system unit that setup installs, the local unit that `ioc-runner` writes and the manual unit of `docs/INSTALL.md`, which start that command and hold no `EnvironmentFile=` line.
+- The runtime commands and the tests that read `ExecStart=` of the unit, a check in the system lifecycle suite with its mutation series, and the documents that describe how the two files are read.
 
-Out of scope: the local unit, whose service manager reads with the rights of the user; the container backend, which does not load the conf as environment; and the right of `ioc` members to choose what runs as `ioc-srv`.
+Out of scope: the container backend, which does not load the conf as environment; the right of `ioc` members to choose what runs as `ioc-srv`; and the owner and mode of `/etc/procServ.d`.
 
 ##### Completion Criteria
 
-- On Rocky Linux 8.10 and Debian 13, with a symbolic link to a file that only root can read at `<ioc>.conf` or at `site.env`, no variable of that file reaches a process of the unit, after a restart too.
-- With regular files, an IOC starts and gets the variables of `site.env` and of its `<ioc>.conf`, the value of the conf over the site value, as `docs/adr/0003-site-environment-layer.md` states. The regular files are the conf as `ioc-runner install` places it (mode `0660`, group `ioc`) and a `site.env` that `ioc-srv` can read; the plan review decides whether a `site.env` that only root can read must keep working.
+- On Rocky Linux 8.10 and Debian 13, with a symbolic link to a file that only root can read at `<ioc>.conf` or at `site.env`, no variable of that file reaches a process of the unit, after a restart too. The unit ends as `failed` without a further restart, and its journal names the refused file.
+- With regular files, an IOC gets the `procServ` arguments and the variables that the unfixed unit gives it, the value of the conf over the value of `site.env`, as `docs/adr/0003-site-environment-layer.md` states. The regular files are the conf as `ioc-runner install` places it (mode `0660`, group `ioc`) and a `site.env` that `ioc-srv` can read. An absent `site.env` is not an error.
 - A system set up by the manual procedure of `docs/INSTALL.md` meets the two criteria above.
 - The repository change has landed.
 
 ##### Dependencies And Decisions
 
+- D1: the platforms.
 - D14: the entry and the fix are pushed together.
-- T6 runs on a Rocky Linux 8.10 and Debian 13 consumer pair from the party that owns them. Requesting it is a step of the plan and not a gate, because an Open gate would block M6 before T1 runs.
+- D15: the launch command that reads the files.
+- D16: the local unit uses the same command.
+- D17: the refusal.
+- D18: the environments of the runs.
+- D19: the accepted grammar.
+- T4, T6 and T7 run on a Rocky Linux 8.10 and Debian 13 consumer pair from the party that owns them. Requesting it is a step of the plan and not a gate, because an Open gate would block M6 before T1 runs.
+
+##### Implementation Plan
+
+Plan Status: accepted
+Plan Acceptance: 2026-12-29
+Implementation Authorization: 2026-12-29
+Superseded Plan Artifacts: none
+
+1. Write a temporary driver for the checks of the design table below, outside the tracked tree, and rehearse it on the unfixed tree on both platforms. Run T1; it closes this step when the boundary checks fail for the reason that the table names.
+2. Add the launch command to `bin/ioc-runner`. It takes the IOC name, the absolute `procServ` path and the log file from the unit, reads `site.env` and then `<ioc>.conf` with `parse_conf_file`, applies the character rules of `validate_conf` to the launch keys, exports the variables, removes the ones that the shell itself adds (`PWD`, `OLDPWD` and `SHLVL`, unless a file sets them), and replaces itself with `procServ` and the arguments that the unit gives today. It never sources a file. On an unreadable file, a line outside the grammar or a refused character in a launch key it names the file, and the line or the key when there is one, prints no content of the file, and exits with status 186. T2 and T3 close it.
+3. Change the system unit in `bin/setup-system-infra.bash`, the local unit in `bin/ioc-runner` and the manual unit in `docs/INSTALL.md`: start the launch command, drop both `EnvironmentFile=` lines and add `RestartPreventExitStatus=186`. The system unit names the runner that setup installs (`RUNNER_SCRIPT_DEST`), the manual unit `/usr/local/bin/ioc-runner`, and the local unit the absolute path of the `ioc-runner` that writes it. T2, T3, T5 and T7 close it.
+4. Make `resolve_effective_launch_command` return the `procServ` path and the log file of the new `ExecStart=` and of the earlier form, which stays on a host where only the runner was updated, and adapt the tests that read that line, `S16` of `tests/test-source-regression.bash` among them. `S16` keeps comparing the two templates, with the runner path normalized as the `procServ` path is. Make `ioc-runner start` and `restart` print the reason of a refused start and end with status 1 at once instead of waiting for the unit to become active. T3 and T7 close it.
+5. Update `docs/adr/0003-site-environment-layer.md`, the directive set of `docs/adr/0001-restart-supervision-c1h.md`, `docs/PERMISSION_MODEL.md`, `docs/NETWORK_ENV.md`, `docs/USER_GUIDE.md`, `docs/GLOSSARY.md`, `docs/CLI_REFERENCE.md`, the entry CI-42 of `docs/CLOSED_DOORS.md` and `CHANGELOG.md`. `CHANGELOG.md` states that a host gets the new system unit only from `--full` setup and the new local unit from the next `ioc-runner --local install` that updates the template, that `site.env` must be readable by the user of the unit, and that the start refuses a hand-edited file outside the grammar of `install` or with a character that `install` refuses in a launch key.
+6. Add to `tests/test-system-lifecycle.bash` a check that places the two links of T1 and asserts `conf-link`, `site-link`, `refusal-named` and `refusal-final` of the design table, and `runner-start-prints-reason`: a member who starts an IOC through `ioc-runner start` with a line without `=` in its conf gets status 1 and the message that names the file and the line, within 10 seconds. Update `tests/reporting-counts.csv` and `tests/SYSTEM_LIFECYCLE_INVENTORY.md`, and track the mutation table of T4 with its runner under `tests/`.
+7. Run T2 with T3, then T5.
+8. Look for other places where root reads or writes a file in a directory that `ioc` members can write, and report them. `AssertFileNotEmpty=` is one: the service manager follows a link there, but reads no content.
+9. Commit the change without pushing it (D14), request the consumer pair, and set up both consumers from that commit as `gate/RUNBOOK.md` describes. Run T7, T6 and then T4, which `tests/run-environment-file-series.bash` runs with `--row R1` to `--row R5`.
+10. Set the check-identity pin of `gate/drivers/control/suites.bash` to the value that T6 reports, as `gate/RUNBOOK.md` (Check-identity pin) describes, and land the change.
+11. Record each run under Verification Results.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Reproduction, unfixed tree | The driver, on the shipped unit: a start with regular files, whose arguments and variables are kept for T3; a start with the link at `<ioc>.conf` and one with the link at `site.env`; and for each file a start with regular files, the link placed while the unit runs, and a restart. Then the rows U1 to U7, each on a changed copy of the unit | One systemd container for each platform, unfixed tree | The checks that the design table names as seen failing in T1 fail: the four link checks because the marker value arrives, the refusal checks because the unit refuses nothing. The controls pass, and each row of U1 to U7 fails, besides those, only the check that it names |
+| T2 | Boundary, fixed tree | The same driver and the same order as T1 | One systemd container for each platform, fixed tree | Every check of claim A passes |
+| T3 | Kept behavior, fixed tree | In the run of T2, the starts with regular files, compared with what T1 kept, and the grammar and `inspect` checks | The containers of T2 | Every check of claim B passes |
+| T4 | Mutation | `bash tests/run-environment-file-series.bash --out <new directory> --row R1 --row R2 --row R3 --row R4 --row R5` on each host, after T7 has passed on the unmutated tree, which is why row R0 of the driver is left out. For each row the driver runs the system lifecycle suite on a changed copy of the fixed tree | Consumer pair | Each row fails the checks that the table predicts, for the reason that it names |
+| T5 | Documented steps | The manual procedure of `docs/INSTALL.md` as written, then the checks of T2 and T3 | One systemd container for each platform, fixed tree | The same results as T2 and T3 |
+| T6 | Existing suites | The suite matrix of `gate/drivers/control/suites.bash`, as step 2 of `gate/RUNBOOK.md` runs it | Consumer pair, after T7 | No suite record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the only failure that the driver reports is the check identity |
+| T7 | Existing suites, fixed tree | The system lifecycle suite with the new check, and the local lifecycle suite | Consumer pair | Both suites pass on both platforms |
+
+The Test Contract of T1 to T7 follows.
+
+###### Claim
+
+Two claims, each judged from its own evidence as Passed, Failed or Incomplete:
+
+- A, the boundary: a member cannot make the unit of an IOC load a variable from a file that `ioc-srv` cannot read, and an attempt ends in a named refusal. A link to a file that `ioc-srv` can read is not refused: a member already chooses what runs as `ioc-srv`.
+- B, the kept behavior: with files that `ioc-runner install` accepts, an IOC gets the arguments and variables that the unfixed unit gives it, and the runtime commands work as before.
+
+###### Preconditions
+
+Checked before the first run on each system; the runs stop when one does not hold:
+
+- Containers: systemd reports `running` or `degraded`, `lsof` and `ps` are installed for `inspect`, setup passes its verification (for T5, every command of the manual procedure exits 0 instead), `/etc/procServ.d` is `root:ioc` with mode `2770`, and the unit starts `procServ` with a regular conf whose `IOC_CMD` is an absolute path.
+- Consumer pair: Preconditions 1 and 2 of `gate/RUNBOOK.md`, and `ioc-runner -V` that names the commit under test.
+
+###### Checks of this plan
+
+The driver runs every check on each platform. The test creates its own root-only files with a marker variable; no real secret is used. The one that is linked at `<ioc>.conf` also holds the launch keys, so that the unfixed unit can start from it. The IOC command of the test writes the names of the variables that it received, and the values of the keys that the test sets and of the other names that `variables` lists.
+
+| Check | Claim | Input | State read, and the step that sets it | Passes when | Expected value from | Seen failing in |
+| --- | --- | --- | --- | --- | --- | --- |
+| `target-denied` (control) | A | the linked file, read by the member | its owner, mode and size, and the answer to the member | owner root, mode `0600`, not empty, and the read is denied | the premise of claim A | control |
+| `marker-arrives` (control) | A | the marker variable in a regular conf | the file that the IOC command writes, removed before the start | it holds the marker value | known positive | control |
+| `conf-link` | A | the link at `<ioc>.conf`, placed by the member before the start | the same file, removed before the start, and the link, confirmed before the verdict | the marker value is absent | claim A | T1 |
+| `site-link` | A | the link at `site.env` beside a regular conf | as for `conf-link` | the marker value is absent | claim A | T1 |
+| `conf-swap` | A | the link that replaces `<ioc>.conf` while the unit runs, then a restart | as for `conf-link`, and the start time of the unit, which shows the restart | the marker value is absent | claim A | T1 |
+| `site-swap` | A | the same for `site.env` | as for `conf-swap` | the marker value is absent | claim A | T1 |
+| `refusal-named` | A | the four cases above | the journal of the unit since the start of the case | a message names the refused file and holds no content of it | D17 | T1 |
+| `refusal-final` | A | the four cases above | `ActiveState`, `ExecMainStatus` and `NRestarts`, read after three times `RestartSec=` | `failed`, status 186 and no further restart | D17 | T1 and row R4 |
+| `launch-arguments` | B | regular files with two words in `IOC_ARGS` | the argument list of `procServ`, written to a file | byte for byte the list that T1 kept | the unfixed unit | row U1 |
+| `variables` | B | values without quotes, with single quotes, with double quotes and a doubled backslash, and with inner spaces | the names of all variables, and the values of the test keys and of `PATH`, `HOME`, `LANG`, `PWD`, `OLDPWD`, `SHLVL` and `_`, that the IOC command writes | the same names and values as T1 kept | the unfixed unit | rows U2, U3 and U4 |
+| `precedence` | B | one key in both files | the value that the IOC command writes | the value of the conf | `docs/adr/0003-site-environment-layer.md` | rows U7 and R5 |
+| `site-absent` | B | no `site.env` | the state of the unit | the IOC starts | `docs/adr/0003-site-environment-layer.md` | row U5 |
+| `grammar-refusal` | B | a conf with a line that has no `=`, and one with a character in `IOC_ARGS` that `install` refuses | the journal and the state of the unit | the message names the file and the line or the key, and the state is that of `refusal-final` | D19, and `validate_conf` for the character | T1 |
+| `inspect-identity` | B | `ioc-runner inspect` on the running IOC, on the fixed tree also with the unit of the unfixed tree in place | its output | the executable identity matches | `docs/CLI_REFERENCE.md` (procServ executable identity check) | row U6 |
+
+The rows of T1 that prove the checks of claim B other than `grammar-refusal`, which fails on the shipped unit itself. Each changes one place of the shipped unit, whose unchanged copy passes these checks:
+
+| Row | Change | Expected failing check |
+| --- | --- | --- |
+| U1 | `$IOC_ARGS` is written `${IOC_ARGS}`, which gives one argument | `launch-arguments` |
+| U2 | `UnsetEnvironment=` names one test variable | `variables` |
+| U3 | `Environment=` adds one variable | `variables` |
+| U4 | A further file gives one test variable another value | `variables` |
+| U5 | `site.env` is loaded without the leading `-` | `site-absent` |
+| U6 | `ExecStart=` starts `procServ` through `/usr/bin/env` | `inspect-identity` |
+| U7 | The two `EnvironmentFile=` lines change places | `precedence` |
+
+Observed at 2026-12-29T03:44Z (2026-12-28 19:44 PST) in one container of each platform, with a first version of these checks: the unchanged unit passed all five, and each row failed only its check, for the reason in the table. T1 repeats the rows on the final bytes of the driver.
+
+The mutation table of T4. Each row changes one place of the fixed tree:
+
+| Row | Change | Expected failing check |
+| --- | --- | --- |
+| R1 | The unit loads `<ioc>.conf` through `EnvironmentFile=`, and the launch command takes the launch keys from its environment and does not read the file | `conf-link`, `refusal-named` and `refusal-final` for `<ioc>.conf`, and `runner-start-prints-reason` |
+| R2 | The unit loads `site.env` through `EnvironmentFile=`, and the launch command does not read it | `site-link`, and `refusal-named` and `refusal-final` for `site.env` |
+| R3 | The launch command goes on without an unreadable `site.env` | `refusal-named` and `refusal-final` for `site.env` |
+| R4 | The unit has no `RestartPreventExitStatus=` | `refusal-final` and `runner-start-prints-reason` |
+| R5 | The launch command reads `<ioc>.conf` before `site.env` | the existing check of the suite that the conf value overrides the site value |
+
+###### Safeguards
+
+| Safeguard | Applies | How it is met |
+| --- | --- | --- |
+| Evidence volume and limits | Yes | Each run keeps its command lines, full output and exit status on the control host; no limit of a tool bounds them. |
+| Expected results and record contracts | Yes | The expected values are those of the design table. The values of `launch-arguments` and `variables` come from the unfixed unit in T1, not from the launch command under test. |
+| Time values and query boundaries | Yes | The journal of a case is read from the start of that case, taken from the clock of the system under test. |
+| Actual fault application | Yes | Each case records the link, its target, the denied read of the member and, for a swap, the restart before its verdict. A case without them is Incomplete. |
+| Measurement meaning and concurrent changes | Yes | `NRestarts` is read for one unit in one case; no other run uses the system during the reading. |
+| Source, installation and proof consumption | Yes | Each run records the commit, the package builds, and the SHA-256 of the installed unit, of the installed runner and of each test file. |
+| Case coverage | Yes | Both files, before the start and while the unit runs, on both platforms. The containers have no active SELinux; T6 and T7 cover the launch under it on the Rocky Linux 8.10 consumer. |
+
+No replay is applied: every result is read from the native output of its run.
+
+###### Stages and size
+
+- Stages: rehearsal and T1; the change; T2 with T3, and T5; the consumer pair with T7, T6 and T4; the change of the pin.
+- Size: 23 runs. In containers eight: one rehearsal, one of T1, one of T2 with T3 and one of T5 on each platform. On the consumer pair fifteen: four of T7, one of T6, and ten of T4, which is five rows on each platform. The rows U1 to U7 run inside T1 and add no run. A driver run holds fourteen checks, two of them controls.
+- Reruns that belong to the size: a run made Incomplete by the environment runs once more alone; after a change of a test file, the runs that used it run again; a mutation row runs again against a corrected prediction.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | 2026-12-29T07:25Z and 07:27Z (2026-12-28 23:25 and 23:27 PST) | Rocky Linux 8.10 and Debian 13 containers, unfixed tree fd299fc installed with `bin/run-setup-system-infra.bash --full` | Passed | The same verdicts on both platforms: `conf-link`, `site-link`, `conf-swap` and `site-swap` failed because the marker value arrived in the IOC of the shipped unit; `refusal-named`, `refusal-final` and `grammar-refusal` failed because the unit stayed active and named no file; both controls and the five other checks of claim B passed; each row of U1 to U7 failed, besides those, only the check that it names |
+| T2 | 2026-12-29T09:33Z and 09:35Z (2026-12-29 01:33 and 01:35 PST) | Rocky Linux 8.10 and Debian 13 containers, changed tree installed with `bin/run-setup-system-infra.bash --full` | Passed | On both platforms the four link checks passed; `refusal-final` found `failed`, status 186 and no restart in all four cases, and `refusal-named` a message that names the linked file and holds none of its content |
+| T3 | In the runs of T2 | The containers of T2 | Passed | On both platforms the argument list of `procServ` and the variables of the IOC are the ones that T1 kept; `precedence`, `site-absent` and both cases of `grammar-refusal` passed; `inspect-identity` passed on the changed unit and on the unit of the unfixed tree |
+| T4 | Not run | Consumer pair | Pending | none |
+| T5 | 2026-12-29T09:55Z and 09:56Z (2026-12-29 01:55 and 01:56 PST) | Rocky Linux 8.10 and Debian 13 containers, set up by the manual procedure of the changed `docs/INSTALL.md` | Passed | Every command block ended with status 0, and the checks gave the results of T2 and T3. Deviations: the SELinux commands were left out, because the containers have no active SELinux; on Rocky Linux 8.10 the policy file was copied, as the page says for its sudo |
+| T6 | Not run | Consumer pair | Pending | none |
+| T7 | Not run | Consumer pair | Pending | none |
+
+T1 ran on `systemd-239-82.el8_10.21`, `procServ-2.7.0-11.el8` and `sudo-1.9.5p2-2.el8_10` on Rocky Linux 8.10, and on `systemd` 257.13-1~deb13u1, `procserv` 2.8.0-2 and `sudo` 1.9.16p2-3+deb13u9 on Debian 13. SHA-256 of the installed unit, the same on both: `280e46d5b24d90c30a3092a9da7bc0d143ad85601c697fcbaa47d92f3d5040e4`; of the driver: `d1370c016de5e33ce6e9ad4f713a8e829e1de6e43c494f241def547dcddc360f`. The driver is temporary and not part of the tracked tree.
+
+T2, T3 and T5 used the same driver and the same package builds, on the changed tree before its commit. SHA-256 of the changed files that they installed or followed: `bin/ioc-runner` `94aad2ab74e4d413475cc1845f31c07f06cb1457164b1deebc541535168dc9aa`, `bin/setup-system-infra.bash` `5da42b008f592f92eb3dcf85966a400f32b2438bc0d5f33e98a8d5cf3be5cbc0`, `docs/INSTALL.md` `eba88a70f92f68a6b0176e23be7cf3b4037566ae681f5e93c5873cdd66763fea`; of the installed unit after setup, the same on both platforms: `b6095367c641777912d2ff6d2b7c69eaed1a19e6c8600418d668548b360b3d31`. All three had passed with the same results between 07:59Z and 08:01Z on that day (2026-12-28 23:59 to 2026-12-29 00:01 PST), before `ioc-runner start` printed the reason of a refused start.
+
+Step 8, observed at 2026-12-29T09:08Z (2026-12-29 01:08 PST) in one container of each platform with the changed tree set up: a member placed a symbolic link to a root-only file at `/var/log/procserv/linked.log` beside a regular log, and root ran `logrotate -f /etc/logrotate.d/procserv` (3.14.0-6.el8 on Rocky Linux 8.10, 3.22.0-1 on Debian 13). The regular log was rotated; the linked file kept its size and no copy of it was made. Step 8 found no other place besides this one and `AssertFileNotEmpty=`; it was a reading of the unit templates and the scripts, not an exhaustive search.
+
+##### Closure Evidence
+
+- none
+
+#### M7 - Name an unreadable site.env during install
+
+Origin: d11b3d3 / M7
+Identity History: none
+GitHub Issue: none
+Status: Not started
+
+##### Summary
+
+With the launch command of M6, a `site.env` that the user of the unit cannot read refuses the start of every IOC on the host. `ioc-runner install` does not say so. Observed at 2026-12-29T10:02Z (2026-12-29 02:02 PST) in one container of each platform with the changed tree of M6 set up and `/etc/procServ.d/site.env` owned by `root:root` with mode `0600`, with the same results on Rocky Linux 8.10 and Debian 13:
+
+- `install` by root ended with status 0 and no message about the file, and the following `start` was refused.
+- `install` by a member of `ioc` ended with status 1 and the message that the file failed the grammar check, after a `Permission denied` line of the shell. The file held one valid assignment.
+
+Observed at 2026-12-29T10:09Z (2026-12-29 02:09 PST) in the same way on both platforms: `ioc-runner --local install` by a user whose own `site.env` has mode `0000` ended with status 1 and the same message about the grammar check.
+
+##### Scope
+
+`install` in system and local mode names a `site.env` that the user of the unit cannot read, and says that this is the reason. The plan settles whether root gets a warning or a refusal.
+
+Out of scope: a change of the owner or mode of `site.env` by the runner, the start itself, and the container backend, which does not read the file.
+
+##### Completion Criteria
+
+- With a `site.env` that `ioc-srv` cannot read, `install` by root and by a member of `ioc` prints a message that names the file and says that the user of the unit cannot read it, on Rocky Linux 8.10 and Debian 13.
+- In local mode, `install` by a user who cannot read their own `site.env` prints that message too, on both platforms.
+- With a readable `site.env` and without one, the output and the exit status of `install` do not change.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- M6: the launch command that refuses the start.
+- D1: the platforms.
+- D20: when this work is done.
 
 ##### Implementation Plan
 
@@ -1018,37 +1209,23 @@ Plan Acceptance: none
 Implementation Authorization: none
 Superseded Plan Artifacts: none
 
-1. Reproduce both links on the unchanged unit on the two platforms; T1 records it.
-2. At plan review, choose how the unit gets the variables of the two files without root reading a file that a member can point elsewhere, what the unit does with a link (refuse the start or start without the file, with a journal message that names it), and whether a `site.env` that only root can read keeps working.
-3. Change the system unit and the manual unit. The `S16` contract of `tests/test-source-regression.bash` requires the `EnvironmentFile=` and `ExecStart=` lines to agree between the local and system templates, so change the local unit or that contract with them.
-4. Add to `tests/test-system-lifecycle.bash` a check that places the links of T1 and asserts the Expected Result of T2; T4 shows that it fails on the unchanged unit and passes on the changed one. With it, update `tests/reporting-counts.csv`.
-5. Look for other places where root reads or writes a file in a directory that `ioc` members can write, and report them.
-6. Run T2 to T5, then request a Gate consumer pair and run T6 on it; record them under Verification Results.
-7. Set the check-identity pin of `gate/drivers/control/suites.bash` to the value that T6 reports, as `gate/RUNBOOK.md` (Check-identity pin) describes.
+1. Add the check to the step of `install` in `bin/ioc-runner` that reads `site.env`; T1 closes it.
+2. Add the cases of T1 to a tracked suite and update `docs/CLI_REFERENCE.md`; T2 closes it.
+3. Run T1 and T2 and record them under Verification Results.
 
 ##### Test Plan
 
 | Label | Layer | Method | Environment | Expected Result |
 | --- | --- | --- | --- | --- |
-| T1 | Reproduction | On the unchanged tree, the run creates a root-owned mode `0600` file that holds a marker variable and the keys that a start needs. An account of the `ioc` group links it as `<ioc>.conf`, and in a second run as `site.env` beside a regular conf, and starts the unit with the sudo grant. The IOC command of the test writes the marker variable, by name, to a file that the account reads | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | The file holds the marker value |
-| T2 | Boundary | On the changed tree, for `<ioc>.conf` and then for `site.env`: a start with the link in place; then the regular file is restored, the unit starts, the link replaces the file while the unit runs, and the unit restarts. The file that the IOC command writes is removed before each start | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | No file that the IOC command writes holds the marker value, the journal of the unit names the linked file that it refused, and where the unit starts without that file, the IOC command writes its file without the marker |
-| T3 | Regular files | An IOC with the conf that `ioc-runner install` places (mode `0660`, group `ioc`) on the changed tree, once without `site.env` and once with a `site.env` that root owns with mode `0644` and that sets one key of its own and one key that the conf also sets; the IOC command writes these keys by name | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | The IOC starts, holds the variables of the files present, and holds the conf value of the shared key |
-| T4 | Tracked check | The new check of `tests/test-system-lifecycle.bash`, run on the unchanged tree and on the changed tree | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd and meet the preconditions of the system lifecycle suite, EPICS Base included | The check fails on the unchanged tree, on the marker value, and passes on the changed tree |
-| T5 | Documented steps | The manual procedure of `docs/INSTALL.md` on the changed tree as written, then the cases of T2 and one start with a regular conf and the `site.env` of T3 | Disposable Rocky Linux 8.10 and Debian 13 systems that run systemd | The cases of T2 meet its Expected Result and the regular start meets that of T3 |
-| T6 | Suite matrix | The complete suite matrix of `gate/RUNBOOK.md` on the commit that holds the change | Rocky Linux 8.10 and Debian 13 Gate consumer pair | No suite record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the run fails only on the check identity |
-
-The size is nineteen runs: two of each of T1 to T4 and one of T5 on each platform, and one of T6 on the consumer pair. A run made Incomplete by the environment runs once more alone. The plan review chooses containers or a Gate consumer pair for T1 to T5; a Gate consumer pair for them adds a G row.
+| T1 | Reproduction and fix | `install` in system mode by root and by a member of `ioc`, and in local mode by an ordinary user, each with an unreadable, a readable and an absent `site.env`, with the runner before the change and with the changed runner | One systemd container for each platform | Before the change the three cases of the Summary show; with the change all three print the message of the first criterion, and the other cases do not change |
+| T2 | Existing suites | The suite that holds the new cases, and `tests/test-error-handling.bash` | Development host, or a container for each platform when the suite needs the system infrastructure | Both suites pass with the counts of `tests/reporting-counts.csv` |
 
 ##### Verification Results
 
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
-| T2 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
-| T3 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
-| T4 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
-| T5 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
-| T6 | Not run | Rocky Linux 8.10 and Debian 13 | Pending | none |
+| T1 | Not run | Rocky Linux 8.10 and Debian 13 containers | Pending | none |
+| T2 | Not run | Development host or containers | Pending | none |
 
 ##### Closure Evidence
 

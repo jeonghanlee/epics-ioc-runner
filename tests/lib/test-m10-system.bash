@@ -285,7 +285,7 @@ EOF
 User=${M10_SERVICE_USER}
 Group=${SYSTEM_GROUP}
 ExecStart=
-ExecStart=${procserv_copy} --foreground --logfile=${log_dir}/%i.log --name=%i --ignore=^D^C --autorestartcmd='' --chdir=\${IOC_CHDIR} --port=\${IOC_PORT} \${IOC_CMD}
+ExecStart=${IOC_RUNNER_SCRIPT_DEST:-/usr/local/bin/ioc-runner} launch-unit ${CONF_DIR} %i ${procserv_copy} --foreground --logfile=${log_dir}/%i.log --name=%i --ignore=^D^C --autorestartcmd=''
 EOF
     systemctl daemon-reload
     result="false"
@@ -413,6 +413,7 @@ EOF
     socat_bin=$(command -v socat 2>/dev/null || true)
     if [[ -x "${socat_bin}" ]]; then
         record_current_state PASS
+        _m14_wait_for_listening_socket "${socket_path}" || true
         "${socat_bin}" -u UNIX-CONNECT:"${socket_path}" /dev/null >/dev/null 2>&1 &
         M10_SYSTEM_CLIENT_PID=$!
         client_pid="${M10_SYSTEM_CLIENT_PID}"

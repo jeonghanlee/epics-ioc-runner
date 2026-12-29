@@ -13,6 +13,7 @@ The templates set these directives:
 
 ```ini
 SuccessExitStatus=0 1 2 15 143 SIGTERM SIGKILL
+RestartPreventExitStatus=186
 Restart=always
 RestartSec=2
 KillMode=mixed
@@ -49,6 +50,13 @@ failure, depending on systemd's OOM policy. The templates therefore use `Restart
 after any exit that is not a stop request, 2 seconds later
 (`RestartSec=2`). A stop through `ioc-runner stop` or `systemctl stop` does
 not trigger a restart.
+
+Exit code 186 is the exception. `ioc-runner launch-unit` uses it when it
+refuses a start because `site.env` or the IOC configuration cannot be read or
+parsed, and `RestartPreventExitStatus=186` leaves the unit `failed` instead of
+repeating the refusal. procServ can pass on the last exit code of the IOC, so
+an IOC must not use 186 as its own exit code: a later exit of procServ with
+that code would not be followed by a restart.
 
 ## Why the unit uses KillMode=mixed
 

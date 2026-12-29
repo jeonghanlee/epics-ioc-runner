@@ -162,15 +162,15 @@ stop at the first invalid field.
 7. System and Local modes: `site.env` in the configuration directory, when
    present, passes the same grammar check as a configuration and does not set
    `IOC_ARGS`, which belongs in each IOC's configuration. Container mode
-   neither reads nor validates this systemd environment file.
+   neither reads nor validates this file.
 8. An existing `<name>.conf` is overwritten only after `Do you want to
    overwrite it? [y/N]`; `-f` answers yes. Refusal or closed input aborts
    with exit 1 before replacing the configuration or shared local assets.
 
 An invalid or missing `IOC_CHDIR` is a validation error. `IOC_CMD` must be
-one executable name or path without whitespace: systemd expands it as one
-argument. Put the arguments of `IOC_CMD` in the optional `IOC_ARGS` key. The
-unit templates pass `${IOC_CMD} $IOC_ARGS`, so systemd splits `IOC_ARGS` at
+one executable name or path without whitespace: `launch-unit` passes it as one
+argument. Put the arguments of `IOC_CMD` in the optional `IOC_ARGS` key.
+`launch-unit`, which the unit templates start, splits `IOC_ARGS` at
 whitespace into separate arguments, and an absent `IOC_ARGS` adds none. The
 container `run` script passes the same words. An argument cannot contain
 whitespace. `generate` does not write `IOC_ARGS`.
@@ -246,7 +246,8 @@ In system and local mode, before calling systemd, the runner:
 1. In local mode, reloads the user instance and warns when the installed
    `IOC_PORT` socket differs from the current runtime directory.
 2. Resolves procServ and `--logfile` from the effective `ExecStart` of the
-   unit.
+   unit. It reads the `launch-unit` form of the current templates and the
+   earlier form that starts procServ itself.
 3. Probes the log directory with a create, one-byte write, sync, and delete
    transaction. System mode runs the probe as the invoking operator, which
    checks the group-writable shared path, not a quota of the service account.
@@ -264,6 +265,7 @@ confirmation period:
 | --- | --- | --- |
 | Initialization completes with no error pattern | `IOC '<name>' successfully started.` | 0 |
 | `start` on an IOC that is running and healthy | `IOC '<name>' is already running.` | 0 |
+| `launch-unit` refuses `site.env` or the configuration | `Error: IOC '<name>' was not started: its configuration was refused.`, the file with the line or the key, and the command that shows the unit, without the wait | 1 |
 | Initialization completes with observed framework severity | `Warning: IOC '<name>' initialization completed with error logs.` and retained severity details | 0 |
 | Other matching error phrases after initialization | A heuristic warning with the matching lines | 0 |
 | Active, but no completion line within the time limit | A warning | 0 |

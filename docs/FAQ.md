@@ -21,10 +21,11 @@ See [sudoers deployment](INSTALL.md#restricted-sudoers-configuration) and the
 
 ### Can IOC configuration files include metadata?
 
-In system and local modes, systemd exports configuration assignments to
-procServ and the IOC. Use the `IOC_META_` prefix for metadata to avoid
-collisions with operational environment variables. The prefix is a convention,
-not an enforced rule. For example, add these assignments to an IOC conf:
+In system and local modes, `launch-unit`, which the unit starts, exports
+configuration assignments to procServ and the IOC. Use the `IOC_META_` prefix
+for metadata to avoid collisions with operational environment variables. The
+prefix is a convention, not an enforced rule. For example, add these
+assignments to an IOC conf:
 
 ```bash
 IOC_META_GIT_REPO="https://github.com/jeonghanlee/flux-capacitor-ioc"

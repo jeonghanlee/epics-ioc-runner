@@ -66,7 +66,9 @@ see the [setup checks](INSTALL.md#launcher-checks-and-failure-conditions).
 Each system IOC is an instance of `/etc/systemd/system/epics-@.service`.
 The instance name selects its configuration, such as
 `/etc/procServ.d/myioc.conf` for `epics-@myioc.service`. Local mode uses a
-shared user template. Both load optional `site.env` before the per-IOC file;
+shared user template. Both start `ioc-runner launch-unit`, which reads optional
+`site.env` and then the per-IOC file as the user of the unit, and then executes
+procServ;
 see [environment layering](NETWORK_ENV.md#how-an-ioc-receives-its-network-environment).
 
 ### ioc-runner wrapper script

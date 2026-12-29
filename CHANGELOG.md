@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- A member of the `ioc` group could make systemd load a file that only root
+  can read into the environment of an IOC, by replacing `<ioc>.conf` or
+  `site.env` in `/etc/procServ.d` with a symbolic link. The system, local and
+  manual units no longer use `EnvironmentFile=`; they start
+  `ioc-runner launch-unit`, which reads both files as the user of the unit and
+  then executes procServ. A file that cannot be read or parsed refuses the
+  start: the unit ends as `failed` with status 186 and is not restarted, and
+  `ioc-runner start` prints the file and the reason.
+
+### Migration
+
+System mode, in this order. A running IOC keeps running until step 5.
+
+1. Make an existing `site.env` readable for `ioc-srv`, for example with the
+   group `ioc` and mode `0640`. A `site.env` that only root can read was loaded
+   before and now refuses every start.
+2. Change each drop-in of the unit that uses a variable of `site.env` or
+   `<ioc>.conf`. A drop-in that replaces `ExecStart=` must start `launch-unit`,
+   as the [manual unit](docs/INSTALL.md#systemd-template-unit-deployment) shows.
+   Another command, such as `ExecStartPre=`, no longer receives these
+   variables; set them in the drop-in with `Environment=`.
+3. Re-run `bin/run-setup-system-infra.bash --full` (or `make setup`). On a host
+   that was set up by hand, install the new
+   [runner](docs/INSTALL.md#cli-wrapper-and-bash-completion-deployment) and then
+   the new [unit](docs/INSTALL.md#systemd-template-unit-deployment). An update
+   of the runner alone keeps the earlier unit, which still loads both files as
+   root.
+4. Check each IOC with
+   `sudo -u ioc-srv /usr/local/bin/ioc-runner launch-unit /etc/procServ.d <ioc> /usr/bin/true`.
+   The command starts no IOC. It prints nothing when the configuration is
+   accepted, and otherwise names the file and the line or the key to correct.
+   The start refuses a line outside the documented grammar and a character that
+   `install` refuses in `IOC_CHDIR`, `IOC_PORT`, `IOC_CMD` or `IOC_ARGS`;
+   systemd ignored or accepted some of them.
+5. Restart each IOC.
+
+Local mode: change your drop-ins as in step 2. Then stop each IOC, run
+`ioc-runner --local --force install <ioc directory or conf>`, and start it. A
+non-forced install keeps a user template that differs from the new one.
+
 ## 1.5.0 - EPICS-env Loader Start Release
 
 Start an IOC through the EPICS-env loader `iocsh.bash` by giving `IOC_CMD`

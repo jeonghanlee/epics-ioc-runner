@@ -33,6 +33,11 @@ machine records and query records, and reports one verdict for each run of
 `fixtures/sudoers-boundary-mutations.txt`. It owns no product check ID and
 emits no shared `TEST`/`STEP`/`SUITE` record.
 
+`run-environment-file-series.bash` is the mutation series of steps S35 and S38
+of the system lifecycle suite. It installs changed copies of the tree on a
+disposable host, reads the machine records of the suite, and reports one
+verdict for each row. It owns no product check ID and emits no shared record.
+
 ## Fixed-Vector Rules
 
 Standalone installation boundary regressions in `test-install-boundaries.bash`

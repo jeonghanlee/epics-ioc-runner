@@ -684,13 +684,12 @@ StartLimitAction=none
 Type=simple
 User=${SYSTEM_USER}
 Group=${SYSTEM_GROUP}
-EnvironmentFile=-${CONF_DIR}/site.env
-EnvironmentFile=${CONF_DIR}/%i.conf
 RuntimeDirectory=procserv/%i
 RuntimeDirectoryMode=0770
 RuntimeDirectoryPreserve=restart
-ExecStart=${RESOLVED_PROCSERV_BIN} --foreground --logfile=${SYSTEM_LOG_DIR}/%i.log --name=%i --ignore=^D^C --autorestartcmd='' --chdir=\${IOC_CHDIR} --port=\${IOC_PORT} \${IOC_CMD} \$IOC_ARGS
+ExecStart=${RUNNER_SCRIPT_DEST} launch-unit ${CONF_DIR} %i ${RESOLVED_PROCSERV_BIN} --foreground --logfile=${SYSTEM_LOG_DIR}/%i.log --name=%i --ignore=^D^C --autorestartcmd=''
 SuccessExitStatus=0 1 2 15 143 SIGTERM SIGKILL
+RestartPreventExitStatus=186
 Restart=always
 RestartSec=2
 KillMode=mixed

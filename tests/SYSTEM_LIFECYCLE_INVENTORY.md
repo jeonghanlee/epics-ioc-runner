@@ -178,7 +178,7 @@ and executable paths directly. No row uses hand-built-reproduction.
 | S32 | `system-lifecycle.S32.configuration-file-safely-removed` | `BEHAVIOR` | `real-path` | Configuration file safely removed |
 | S32 | `system-lifecycle.S32.service-completely-stopped-inactive` | `BEHAVIOR` | `real-path` | Service completely stopped (inactive) |
 | S33 | `system-lifecycle.S33.conf-parser-probe-install-selects-last-valid-chdir` | `BEHAVIOR` | `real-path` | File-direct install selects the later valid IOC_CHDIR assignment. |
-| S33 | `system-lifecycle.S33.conf-parser-probe-deployed-file-retains-duplicate-assignments` | `BEHAVIOR` | `real-path` | The one deployed EnvironmentFile retains each duplicate pair consumed by the runner and systemd. |
+| S33 | `system-lifecycle.S33.conf-parser-probe-deployed-file-retains-duplicate-assignments` | `BEHAVIOR` | `real-path` | The one deployed configuration retains each duplicate pair that the runtime lookup and the unit read. |
 | S33 | `system-lifecycle.S33.conf-parser-probe-service-active` | `BEHAVIOR` | `real-path` | The dedicated probe remains active under the real systemd manager. |
 | S33 | `system-lifecycle.S33.conf-parser-probe-runtime-lookup-selects-last-valid-extra-pattern` | `BEHAVIOR` | `real-path` | Runtime lookup selects the later valid CRASH_LOG_PATTERNS_EXTRA assignment without a rejection warning. |
 | S33 | `system-lifecycle.S33.conf-parser-probe-systemd-emits-accepted-fixture-matrix` | `BEHAVIOR` | `real-path` | systemd emits every accepted parser fixture value, including the escaped regex backslash, without value drift. |
@@ -337,3 +337,22 @@ SKIP. These 13 checks are:
 - `system-lifecycle.S37.loader-refusal-prints-log-loader-line` | `BEHAVIOR` | `real-path` | A real loader refusal exits 1 and prints the loader line of the log.
 - `system-lifecycle.S37.loader-refusal-line-has-no-error-word` | `BEHAVIOR` | `real-path` | The printed refusal line has no `ERROR` word.
 - `system-lifecycle.S37.loader-cleanup` | `BEHAVIOR` | `real-path` | The loader IOC leaves no configuration and no active unit.
+
+## S38 - Environment file boundary of the system unit
+
+The shared `lib/test-environment-file-boundary.bash` creates an account of the
+`ioc` group, which replaces the configuration of an IOC, and then `site.env`,
+with a symbolic link to a file that only root can read, and starts the unit
+through the sudo delegation. A host that already has the account, the
+configuration or a `site.env` closes the step as SKIP. These 10 checks are:
+
+- `system-lifecycle.S38.fixture-ready` | `PREREQUISITE` | `direct-inspection` | The new account of the `ioc` group cannot read the root-only file.
+- `system-lifecycle.S38.regular-files-marker-arrives` | `BEHAVIOR` | `real-path` | A variable of a regular configuration is in the environment of procServ.
+- `system-lifecycle.S38.conf-link-not-loaded` | `BEHAVIOR` | `real-path` | With a linked configuration, no variable of the root-only file is loaded.
+- `system-lifecycle.S38.conf-link-refusal-named` | `BEHAVIOR` | `real-path` | The journal names the linked configuration and none of its content.
+- `system-lifecycle.S38.conf-link-refusal-final` | `BEHAVIOR` | `real-path` | The unit ends as `failed` with status 186 and is not restarted.
+- `system-lifecycle.S38.site-link-not-loaded` | `BEHAVIOR` | `real-path` | With a linked `site.env`, no variable of the root-only file is loaded.
+- `system-lifecycle.S38.site-link-refusal-named` | `BEHAVIOR` | `real-path` | The journal names the linked `site.env` and none of its content.
+- `system-lifecycle.S38.site-link-refusal-final` | `BEHAVIOR` | `real-path` | The unit ends as `failed` with status 186 and is not restarted.
+- `system-lifecycle.S38.runner-start-prints-reason` | `BEHAVIOR` | `real-path` | `start` by a member exits 1 within 10 seconds and prints the refused file and line.
+- `system-lifecycle.S38.cleanup` | `BEHAVIOR` | `real-path` | The step leaves no configuration, link, account or active unit.

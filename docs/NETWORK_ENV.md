@@ -21,12 +21,12 @@ read in order by the unit template:
 `${CONF_DIR}` is the runner's configuration directory: `${HOME}/.config/procServ.d`
 in local mode and `/etc/procServ.d` in system-wide mode.
 
-systemd applies later files over earlier ones, so a key set in both files takes
-the per-IOC value. A key set only in `site.env` reaches every IOC; a key set
+The unit reads `site.env` first and the conf second, so a key set in both files
+takes the per-IOC value. A key set only in `site.env` reaches every IOC; a key set
 only in a conf reaches that IOC alone. The mechanism, its optional-file wiring,
 and the grammar rule for `site.env` are defined in
-[ADR 0003](https://github.com/jeonghanlee/epics-ioc-runner/blob/master/docs/adr/0003-site-environment-layer.md); the conf as an `EnvironmentFile`
-is covered in [IOC configuration metadata](FAQ.md#can-ioc-configuration-files-include-metadata).
+[ADR 0003](https://github.com/jeonghanlee/epics-ioc-runner/blob/master/docs/adr/0003-site-environment-layer.md); the conf as a source
+of environment variables is covered in [IOC configuration metadata](FAQ.md#can-ioc-configuration-files-include-metadata).
 
 The layering does not apply to the container backend, whose run script exports
 no conf environment (see ADR 0003, Consequences).
@@ -225,6 +225,6 @@ Consequences to expect, from the asymmetries above:
 
 - [ADR 0003 - Site-Wide Environment Layer](https://github.com/jeonghanlee/epics-ioc-runner/blob/master/docs/adr/0003-site-environment-layer.md)
   - the decision, the optional-file wiring, and the `site.env` grammar rule.
-- [FAQ.md](FAQ.md) - the shared-variable question and the conf as an
-  `EnvironmentFile`.
+- [FAQ.md](FAQ.md) - the shared-variable question and the conf as a
+  source of environment variables.
 - [USER_GUIDE.md](USER_GUIDE.md) - installing and managing system-wide IOCs.

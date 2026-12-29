@@ -147,7 +147,10 @@ conf is the designed norm (any `ioc` engineer manages any IOC), and a
 world-writable conf is neither detected nor rejected - so the integrity
 boundary is directory containment (the [setup-managed configuration
 directory](#setup-managed-paths) in system mode; the user's home in local
-mode), not a per-file mode check. Do not store secrets in a `.conf`. In System and Local modes, every key is exported into the procServ process environment and inherited by the IOC process (see [IOC configuration metadata](FAQ.md#can-ioc-configuration-files-include-metadata)).
+mode), not a per-file mode check. The user of the unit reads `site.env` and the
+conf at each start (`ioc-srv` in system mode), never root. A member can link
+either name to another file, but a file that `ioc-srv` cannot read refuses the
+start. Keep `site.env` readable for the `ioc` group. Do not store secrets in a `.conf`. In System and Local modes, every key is exported into the procServ process environment and inherited by the IOC process (see [IOC configuration metadata](FAQ.md#can-ioc-configuration-files-include-metadata)).
 
 ### Delegation boundary of the two policy forms
 

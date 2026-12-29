@@ -979,7 +979,7 @@ function test_generate_auto {
     cd "${BOOT_DIR}" || exit 1
     bash "${RUNNER_SCRIPT}" --local generate . >/dev/null
     # Pin the test IOC to its dedicated CA server port through the conf, which
-    # the systemd template loads as an EnvironmentFile into the IOC environment.
+    # launch-unit reads into the IOC environment.
     printf 'EPICS_CA_SERVER_PORT="%s"\n' "${TEST_CA_PORT}" >> "${CONF_FILE}"
 
     local conf_exist="false"
@@ -2457,8 +2457,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/test-m10-local.bash"
 # (#152 / ADR 0003) The optional site-wide environment file layers under the
 # per-IOC conf: a key set only in site.env reaches the IOC process environment,
 # and a key set in both takes the per-IOC value. Verified against the running
-# procServ process's /proc/<pid>/environ -- the real systemd EnvironmentFile
-# path, not a substitute. Reuses the generated conf; the main IOC was removed
+# procServ process's /proc/<pid>/environ -- the real launch path
+# of the unit, not a substitute. Reuses the generated conf; the main IOC was removed
 # by an earlier step, so this installs it fresh and removes it on completion.
 function test_site_env_layer {
     local step="$1"

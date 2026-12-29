@@ -2679,8 +2679,8 @@ function write_ioc_args_conf {
 # Issue #169: IOC_ARGS carries the arguments of IOC_CMD. install accepts the
 # value with or without the one outer pair of quotes that the configuration
 # syntax removes, rejects a quote character inside the remaining value while
-# preserving the installed configuration, deploys a local unit template that
-# passes ${IOC_CMD} $IOC_ARGS to procServ, and rejects IOC_ARGS in site.env.
+# preserving the installed configuration, deploys a local unit that
+# passes IOC_CMD and the words of IOC_ARGS to procServ, and rejects IOC_ARGS in site.env.
 function test_ioc_args_contract {
     local step="$1"
     local test_dir="${TEST_TMPDIR}/ioc_args_ioc"
@@ -2697,6 +2697,8 @@ function test_ioc_args_contract {
     local current_group=""
     local exit_code=0
     local passes_args="false"
+    local launch_tail=""
+    local -a exec_words=()
     local names_variable="false"
     local preserved="false"
     local before_hash=""
@@ -2726,9 +2728,18 @@ function test_ioc_args_contract {
         bash "${RUNNER_SCRIPT}" --local -f install "${conf_file}" </dev/null >/dev/null 2>&1 || exit_code=$?
     verify_exit_code "0" "${exit_code}" "IOC_ARGS without quotes is accepted"
 
-    # shellcheck disable=SC2016  # The literal unit-file text is the expected value.
-    if grep -qF -- '${IOC_CMD} $IOC_ARGS' "${template_file}" 2>/dev/null; then passes_args="true"; fi
-    verify_state "true" "${passes_args}" "Local unit template passes \${IOC_CMD} \$IOC_ARGS"
+    # Run the ExecStart= line of the deployed template for this IOC, with a
+    # program in the place of procServ that prints its arguments.
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@"\n' > "${test_dir}/print-args"
+    chmod +x "${test_dir}/print-args"
+    read -r -a exec_words <<< "$(sed -n 's/^ExecStart=//p' "${template_file}" 2>/dev/null || true)"
+    if (( ${#exec_words[@]} > 5 )); then
+        exec_words[3]="ioc_args_ioc"
+        exec_words[4]="${test_dir}/print-args"
+        launch_tail=$(bash "${exec_words[@]}" 2>/dev/null | tail -n 4 || true)
+    fi
+    if [[ "${launch_tail}" == $'./st.cmd\n-e\n/opt/tree\nst.cmd' ]]; then passes_args="true"; fi
+    verify_state "true" "${passes_args}" "Local unit passes IOC_CMD as one word and the words of IOC_ARGS"
 
     before_hash=$(sha256sum "${target_conf}" 2>/dev/null || true)
 

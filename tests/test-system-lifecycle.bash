@@ -233,6 +233,9 @@ startup_fixture_catalog S36 SYSTEM_CATALOG_ROWS
 # shellcheck source=tests/lib/test-loader-lines.bash
 source "$(dirname "${BASH_SOURCE[0]}")/lib/test-loader-lines.bash"
 loader_lines_catalog S37 SYSTEM_CATALOG_ROWS
+# shellcheck source=tests/lib/test-environment-file-boundary.bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/test-environment-file-boundary.bash"
+environment_file_catalog S38 SYSTEM_CATALOG_ROWS
 
 # Resolve the ioc-runner binary under test. IOC_RUNNER_TEST_MODE selects
 # the binary origin; the unset default is the source tree, matching the
@@ -363,7 +366,7 @@ function initialize_reporting {
     local -a step_ids=(P00)
     local index=0
 
-    for ((index = 1; index <= 37; index += 1)); do
+    for ((index = 1; index <= 38; index += 1)); do
         printf -v step_id 'S%02d' "${index}"
         step_ids+=("${step_id}")
     done
@@ -544,6 +547,7 @@ function _handle_exit {
         userdel "${T5_CREATED_USER}" 2>/dev/null || true
         T5_CREATED_USER=""
     fi
+    _environment_file_cleanup
     if [[ -n "${T1_CREATED_USER:-}" ]] && id "${T1_CREATED_USER}" &>/dev/null; then
         userdel "${T1_CREATED_USER}" 2>/dev/null || true
         T1_CREATED_USER=""
@@ -838,7 +842,7 @@ function test_generate_auto {
     # System generation explicitly detects the target boot directory
     bash "${RUNNER_SCRIPT}" generate . >/dev/null
     # Pin the test IOC to its dedicated CA server port through the conf, which
-    # the systemd template loads as an EnvironmentFile into the IOC environment.
+    # launch-unit reads into the IOC environment.
     printf 'EPICS_CA_SERVER_PORT="%s"\n' "${TEST_CA_PORT}" >> "${CONF_FILE}"
 
     local conf_exist="false"
@@ -1541,8 +1545,8 @@ function _restart_probe_procserv_identity {
     [[ "${mainpid}" =~ ^[1-9][0-9]*$ && -r "${template_file}" ]] || return 1
     while IFS= read -r line; do
         if [[ "${line}" == ExecStart=* ]]; then
-            procserv_bin="${line#ExecStart=}"
-            procserv_bin="${procserv_bin%% *}"
+            # ExecStart=<runner> launch-unit <conf-dir> %i <procServ> <options>
+            read -r _ _ _ _ procserv_bin _ <<< "${line}"
             break
         fi
     done < "${template_file}"
@@ -2716,7 +2720,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/test-m10-system.bash"
 # set only in site.env reaches the running IOC environment, and a key set in
 # both takes the per-IOC value. Verified against the running procServ process's
 # /proc/<pid>/environ (root reads it under the sudo -nE suite) -- the real
-# systemd EnvironmentFile path, not a substitute.
+# launch path of the unit, not a substitute.
 function test_site_env_layer {
     local step="$1"
     print_divider
@@ -2729,6 +2733,8 @@ function test_site_env_layer {
 
     # (a) A key set only in site.env reaches the running IOC environment.
     printf '%s="site-value"\n' "${probe}" > "${site_env}"
+    # The user of the unit reads the file, and this suite runs with umask 077.
+    chmod 0640 "${site_env}"
     bash "${RUNNER_SCRIPT}" -f install "${CONF_FILE}" >/dev/null 2>&1 || true
     bash "${RUNNER_SCRIPT}" start "${IOC_NAME}" >/dev/null 2>&1 || true
     wait_for_state "active" || true
@@ -2798,6 +2804,7 @@ function run_all_tests {
         "test_site_env_layer"
         "test_generated_startup"
         "test_loader_lines"
+        "test_environment_file_boundary"
     )
 
     local step=1

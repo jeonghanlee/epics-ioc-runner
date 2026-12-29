@@ -51,6 +51,14 @@ remains readable independently of any working session material.
 > both reference platforms. `Ctrl-]` needs no filtering because the supported
 > clients use no telnet escape; the decision is otherwise unchanged.
 
+> **Addendum (2026-12-29).** `ExecStart=` starts `ioc-runner launch-unit`,
+> which reads the configuration as the user of the unit and then executes
+> procServ with the options shown below, so procServ stays the main process.
+> `RestartPreventExitStatus=186` is part of the emitted unit: 186 is the status
+> of a refused start, which a restart cannot repair. It is the one status after
+> which systemd does not start the unit again. An IOC exit code can reach
+> systemd through procServ, so the value avoids the common ones.
+
 ---
 
 ## Context

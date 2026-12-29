@@ -478,7 +478,7 @@ Owner accepted all S34 dispositions on 2026-08-07.
 | S43 | `error-handling.S43.install-from-an-unenterable-start-dir-deploys-the-conf` | `BEHAVIOR` | `real-path` | That `install` deploys the configuration. |
 | S44 | `error-handling.S44.ioc-args.outer-double-quotes-accepted` | `BEHAVIOR` | `real-path` | `IOC_ARGS` in one outer pair of double quotes is accepted. |
 | S44 | `error-handling.S44.ioc-args.unquoted-accepted` | `BEHAVIOR` | `real-path` | `IOC_ARGS` without quotes is accepted. |
-| S44 | `error-handling.S44.ioc-args.local-template-passes-ioc-args` | `BEHAVIOR` | `real-path` | The deployed local unit template passes `${IOC_CMD} $IOC_ARGS`. |
+| S44 | `error-handling.S44.ioc-args.local-template-passes-ioc-args` | `BEHAVIOR` | `real-path` | The `ExecStart=` line of the deployed local unit passes `IOC_CMD` as one word and then the words of `IOC_ARGS`. |
 | S44 | `error-handling.S44.ioc-args.inner-single-quote-rejected` | `BEHAVIOR` | `real-path` | A single quote inside the `IOC_ARGS` value is rejected. |
 | S44 | `error-handling.S44.ioc-args.inner-double-quote-rejected` | `BEHAVIOR` | `real-path` | A double quote inside the `IOC_ARGS` value is rejected. |
 | S44 | `error-handling.S44.ioc-args.rejection-names-ioc-args` | `BEHAVIOR` | `real-path` | Both rejections name `IOC_ARGS`. |

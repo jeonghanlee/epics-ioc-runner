@@ -5,6 +5,19 @@
   `<ioc>.conf` in the local and system systemd unit templates.
 - Supersedes: none.
 
+> **Addendum (2026-12-29).** The units no longer load the two files through
+> `EnvironmentFile=`. systemd reads such a file as root and follows a symbolic
+> link, and every member of `ioc` can place a link in `${CONF_DIR}`, so a file
+> that only root can read could reach an IOC. `ioc-runner launch-unit`, which
+> runs as the user of the unit, reads `site.env` and then the conf, and starts
+> procServ. The layering, the precedence and the optional `site.env` are
+> unchanged. Three things differ: `site.env` must be readable for the user of
+> the unit; a file that exists but cannot be read or parsed refuses the start
+> instead of being skipped; and only procServ and the IOC receive the
+> variables, not another command of a drop-in, such as `ExecStartPre=`. The two
+> unit templates and the contract guard (`test_unit_template_contract`) cover
+> the `launch-unit` line in place of the two `EnvironmentFile=` lines.
+
 ## Context
 
 Under the systemd backends, each IOC's `<ioc>.conf` is loaded as the unit's

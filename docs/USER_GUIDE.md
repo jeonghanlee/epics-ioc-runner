@@ -141,8 +141,15 @@ The runner accepts a bounded, single-line subset of systemd
 - Inside a double-quoted value, `\\` produces one literal backslash. This is
   the supported form for regular-expression backslashes.
 - Blank lines and lines whose first nonblank character is `#` are ignored.
-- If a key appears more than once, the later assignment takes effect in both
-  the runner and systemd.
+- If a key appears more than once, the later assignment takes effect.
+
+The unit reads the file with the same grammar at each start. After a manual
+edit, a line outside it, or a character that `install` refuses in `IOC_CHDIR`,
+`IOC_PORT`, `IOC_CMD` or `IOC_ARGS`, refuses the start: the unit becomes
+`failed` with status 186, and `ioc-runner start` prints the file and the line or
+the key. For a unit that failed at boot, `sudo systemctl status
+epics-@<name>.service` shows the same message; reading it needs no membership
+in the `systemd-journal` group.
 
 For example, a regular-expression value that needs literal parentheses uses
 two backslashes in the double-quoted configuration value:
