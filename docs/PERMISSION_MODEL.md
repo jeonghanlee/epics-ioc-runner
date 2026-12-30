@@ -178,9 +178,12 @@ measures keep an IOC from the rights of the engineers in that group:
 The mode of a directory or file with an ACL shows the mask in place of the
 group bits. Read the entries with `getfacl /etc/procServ.d`.
 
-The boundary ends at the IOC directories. An IOC writes its own files there,
-so the service account needs write access, and an IOC can change the files of
-another IOC that the group may write.
+All system IOCs run as one service account by design: the members of `ioc`
+operate them together, and the model does not separate one IOC from another. An
+IOC writes its own files in the IOC directories, so the service account needs
+write access there, and an IOC can change the files of another IOC that the
+group may write. The program of an IOC can also reach the console socket and the
+processes of another IOC, because they belong to the same account.
 
 In local mode the IOC runs as its operator, and in container mode there is no
 sudo delegation and no systemd. Neither carries these measures.

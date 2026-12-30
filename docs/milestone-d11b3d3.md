@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M8 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: T1 to T8 passed and the check-identity pin is set; continue in step 11 of its Implementation Plan with the landing: push the commits of M8 together and record the closure. `master` is not pushed while it holds the M8 entry without its tested fix (D28). M7 and M5 are Not started and Ready and follow M8, and M4 is Blocked on G2.
+Next session entry point: M7 in `docs/milestone-d11b3d3.md` is Not started and Ready: review and accept its Implementation Plan. M5 and M9 are Not started and Ready as well; the three are done before the next release (D20, D29). M4 is Blocked on G2.
 
 ## Milestone
 
@@ -22,11 +22,12 @@ Next session entry point: M8 in `docs/milestone-d11b3d3.md` is In progress under
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | Not started | Yes | M6, D1, D20, D22 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
-| M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | In progress | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
+| M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
+| M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Not started | Yes | D29 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 10 assigned work items (5 Complete, 1 In progress, 2 Not started, 1 Blocked, 1 Open).
+Milestone tally: 11 assigned work items (6 Complete, 3 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -60,6 +61,8 @@ Milestone tally: 10 assigned work items (5 Complete, 1 In progress, 2 Not starte
 | D26 | `AssertFileNotEmpty=` leaves the units, because the service manager checks it as root. | 2026-12-29 |
 | D27 | No site is known where an IOC controls other IOCs through sudo, where the service account is the account of an operator, or where an IOC executable has file capabilities; the documents say so. | 2026-12-29 |
 | D28 | M8 comes before M7 and M5. `master` is not pushed while it holds the M8 entry without its tested fix; the entry, the fix and the documents are pushed together. | 2026-12-29 |
+| D29 | The container mode gets its own work, M9. It is done before the next release, together with M7 and M5, and is not part of the M8 change. | 2026-12-30 |
+| D30 | All system IOCs keep running as one service account; the model does not separate one IOC from another, and `docs/PERMISSION_MODEL.md` says so. Ways to limit the commands that an IOC runs are looked for in M10, which stays in the Backlog. | 2026-12-30 |
 
 ### Milestone Details
 
@@ -1280,8 +1283,8 @@ Superseded Plan Artifacts: none
 
 Origin: d11b3d3 / M8
 Identity History: none
-GitHub Issue: none
-Status: In progress
+GitHub Issue: [#173](https://github.com/jeonghanlee/epics-ioc-runner/issues/173)
+Status: Complete
 
 ##### Summary
 
@@ -1518,6 +1521,85 @@ Two further runs, outside T1 to T8, observed at 2026-12-30T00:17Z (2026-12-29 16
 
 ##### Closure Evidence
 
+- The change landed as commit `6e390aa1820f51c0cd53117b613c81e380805c11`, and the check-identity pin of step 11 with the results of T5, T6 and T7 as `779bf6efdf747bd8b612d9b33118ebf3193d8b46`, on `master`, in one push (D28). Observed at 2026-12-30T03:52Z (2026-12-29 19:52 PST): after `git fetch`, `origin/master` named `779bf6efdf747bd8b612d9b33118ebf3193d8b46`, `git ls-remote origin refs/heads/master` printed the same commit, and `git diff --name-only HEAD origin/master` printed nothing. Recheck with `git fetch` and `git branch -r --contains 779bf6efdf747bd8b612d9b33118ebf3193d8b46`, which names `origin/master`.
+- Every Completion Criterion is met: T1 to T8 under Verification Results, and the landing above. `exchange-loop` is no proof on Rocky Linux 8.10; there the criterion on links rests on `link-target` and on the directory mode `2750` during the pass, which Debian 13 proves. `docs/PERMISSION_MODEL.md` names what stays open; its sentence on the shared account (D30) is added by the commit that carries this closure.
+- The issue was filed and closed after that landing. It states that the container mode is not covered; M9 holds that work.
+
+##### GitHub Projection
+
+Title: Keep an IOC from controlling and reconfiguring other IOCs
+Labels: bug, P1-high, area/permissions, area/template, tests
+GitHub Milestone: Backlog
+Observed State: closed
+Observed Labels: bug, P1-high, area/permissions, area/template, tests
+Observed Milestone: Backlog
+Last Compared: 2026-12-30T05:24Z (2026-12-29 21:24 PST); remote update time 2026-12-30T05:24:41Z (2026-12-29 21:24:41 PST)
+
+#### M9 - Keep an IOC of a container from reconfiguring other IOCs
+
+Origin: d11b3d3 / M9
+Identity History: none
+GitHub Issue: none
+Status: Not started
+
+##### Summary
+
+In container mode every IOC runs as `ioc-srv`, whose primary group is `ioc`. Setup creates `/etc/procServ.d` as `root:ioc` with mode `2770`, and `install` writes each configuration as `root:ioc` with mode `0660`. An IOC can therefore change the configuration of the other IOCs of the same container. The change has no effect on a stop, a start or a restart, because these use the run script that `install` wrote and that belongs to root. It takes effect when root stops that IOC and installs the changed file again, as `docs/INSTALL.md` describes after an update of the runner; both were observed at 2026-12-30T07:03Z and 07:05Z (2026-12-29 23:03 and 23:05 PST) in Debian 13 containers. M8 leaves this mode out: it has no sudo delegation and no systemd, and `setfacl` is absent from three of the four images of `tests/run-container-tests.bash`.
+
+Container mode runs as root only, and `ioc-runner --container` refuses every other user, so no member of `ioc` needs write access through the group.
+
+Observed at 2026-12-30T04:31Z (2026-12-29 20:31 PST) in one Debian 13 container with s6 2.13.1.0-1, set up with `--container` from commit 6e390aa, with two IOCs installed through `ioc-runner --container`:
+
+- As `ioc-srv`, started through `s6-setuidgid` as the run script does, a line was appended to the configuration of another IOC. Creating and removing a file in the directory succeeded in the same way at 2026-12-30T04:29Z (2026-12-29 20:29 PST).
+- The scan directory `/run/s6-procserv`, the service directory and its run script were `root:root` with mode `0755`, and `ioc-srv` could not write the run script.
+- With the directory set to mode `2750` and the configurations to `0640` by hand, `ioc-srv` could read a configuration and could neither change nor create one. `ioc-runner --container` with `stop`, `start`, `restart`, `list`, `remove` and `install` ended with status 0. `install` wrote the configuration with mode `0660` again, so the runner has to change as well.
+
+##### Scope
+
+In container mode, setup creates `/etc/procServ.d` without write access for the group, and `install` writes a configuration without it. A directory and configurations that already exist get the same modes. The plan settles whether setup or `install` brings existing files into that state.
+
+Out of scope: the system mode, which M8 covers; the local mode, where the IOC runs as its operator; the IOC directories, where an IOC writes its own files; and the console sockets and processes of the other IOCs, which belong to the same account (D30).
+
+##### Completion Criteria
+
+- On the images of `tests/run-container-tests.bash`, a process of a running IOC cannot change, create, rename or remove a file in `/etc/procServ.d`, and can read its own configuration.
+- Every command of `ioc-runner --container` gives the results that it gave before.
+- The modes in system mode do not change.
+- `docs/PERMISSION_MODEL.md`, `docs/INSTALL.md` and `CHANGELOG.md` state the modes of container mode.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- D29: when this work is done.
+
+##### Implementation Plan
+
+Plan Status: draft
+Plan Acceptance: none
+Implementation Authorization: none
+Superseded Plan Artifacts: none
+
+1. In `bin/setup-system-infra.bash`, give `/etc/procServ.d` the mode `2750` in container mode; T1 closes it.
+2. In `bin/ioc-runner`, write a configuration with mode `0640` in container mode; T1 closes it.
+3. Add the attempts from inside a running IOC to `tests/test-container-lifecycle.bash`, and update the counts, the inventory and the documents; T2 closes it.
+4. Run T1 and T2 and record them under Verification Results.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Reproduction and fix | A process of a running IOC reads its own configuration and tries to change, create, rename and remove a file in `/etc/procServ.d`; root makes the same four attempts as a control; before the change and with it, over a new directory and over one that an earlier setup created | One container for each image of `tests/run-container-tests.bash` | Before the change the four attempts of the IOC succeed; with it they are refused, the read succeeds, and the control succeeds in both |
+| T2 | Existing suite | `tests/run-container-tests.bash` with the new checks | Its images | The suite passes on every image with the counts of `tests/reporting-counts.csv` |
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | Not run | Containers | Pending | none |
+| T2 | Not run | Containers | Pending | none |
+
+##### Closure Evidence
+
 - none
 
 #### G1 - Gate consumers for the acceptance runs
@@ -1594,12 +1676,69 @@ T1 of M4 runs on a Rocky Linux 8.10 consumer of its own, with the system infrast
 
 | ID | Work unit | Type | Status | Ready | Deps | Done when / Evidence |
 | --- | --- | --- | --- | --- | --- | --- |
+| M10 | Find ways to limit the commands that an IOC can run | Milestone | Open | No | D30 | The ways are compared and a decision is recorded; [detail](#m10---find-ways-to-limit-the-commands-that-an-ioc-can-run) |
 
-Backlog tally: 0 unassigned work items.
+Backlog tally: 1 unassigned work item.
 
 ### Backlog Details
 
-No backlog assignments.
+#### M10 - Find ways to limit the commands that an IOC can run
+
+Origin: d11b3d3 / M10
+Identity History: none
+GitHub Issue: none
+Status: Open
+
+##### Summary
+
+The IOC shell of EPICS has a `system` command, which hands its argument to a shell. A line of `st.cmd`, or a program that the IOC starts, therefore runs any command as `ioc-srv`. Since M8 such a command can neither use sudo nor change `/etc/procServ.d`. It can still send a signal to the processes of another system IOC and connect to its console socket, because all system IOCs run as one account (D30). This concerns a program inside an IOC only, not the work of the members of `ioc` through `ioc-runner` or `systemctl`.
+
+Observed on 2026-12-30:
+
+- `softIoc` and `softIocPVX` of EPICS base 7.0.10 ran `system "whoami > <file>"` from a startup file, in the published Rocky Linux 8 and Debian 13 images of EPICS-env 1.5.0. The command comes with `system.dbd`; an IOC whose database definition does not include that file has no such command.
+- At 07:05Z and 07:35Z (2026-12-29 23:05 and 23:35 PST), in systemd containers of Rocky Linux 8.10 and Debian 13 set up from commit 6e390aa, a process of one IOC typed a line into the console of another IOC. It also ended the main process of that IOC with `SIGTERM`, after which systemd started it again, and suspended it with `SIGSTOP`, after which the unit stayed `active` with a stopped process.
+
+##### Scope
+
+- Which uses of `system` and of helper programs the startup files of the sites need.
+- The ways to limit them, compared on Rocky Linux 8.10 with systemd 239 and on Debian 13: what each one prevents, what it breaks, and who sets it. Among the ways to examine are an IOC built without `system.dbd` and the settings of the systemd unit that restrict programs, signals and sockets.
+
+Out of scope: a change of the product before a decision on the result, an account for each IOC, and the commands of the members of `ioc`.
+
+##### Completion Criteria
+
+- Each way is described with its effect observed on both platforms.
+- The decision, to adopt one or to leave the model as it is, is recorded.
+
+##### Dependencies And Decisions
+
+- D30: priority and scope are open on 2026-12-30; a dated decision moves this work out of the Backlog.
+
+##### Implementation Plan
+
+Plan Status: draft
+Plan Acceptance: none
+Implementation Authorization: none
+Superseded Plan Artifacts: none
+
+1. Collect the uses and the ways; T1 closes it.
+2. Record the comparison and the decision.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Comparison | With each way in place, a process of one IOC runs a shell command, signals another IOC and connects to its console, and an IOC with the collected uses is started | One systemd container for each platform | The results show for each way which attempts it refuses and which uses it breaks |
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | Not run | Containers | Pending | none |
+
+##### Closure Evidence
+
+- none
 
 ## History
 

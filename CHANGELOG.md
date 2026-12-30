@@ -19,16 +19,16 @@
   excludes the service account, the system and manual units set
   `NoNewPrivileges=yes`, and an ACL gives the account read access only to
   `/etc/procServ.d`. An IOC can still change the files of another IOC under
-  `/opt/epics-iocs` that the group may write.
+  `/opt/epics-iocs` that the group may write. (#173)
 - The units no longer use `AssertFileNotEmpty=`. systemd checks it as root and
   follows a symbolic link, so a member could learn whether a file that only
-  root can read has content.
+  root can read has content. (#173)
 
 ### Fixed
 
 - Setup chooses the form of the sudoers policy by the version of sudo in every
   locale. Under a locale whose sudo text is translated, it installed the form
-  for older versions.
+  for older versions. (#173)
 
 ### Migration
 
