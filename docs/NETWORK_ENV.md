@@ -31,6 +31,29 @@ of environment variables is covered in [IOC configuration metadata](FAQ.md#can-i
 The layering does not apply to the container backend, whose run script exports
 no conf environment (see ADR 0003, Consequences).
 
+## Create and replace site.env
+
+In system mode the file must be readable for the service account and writable
+for the members of `ioc`. A file that a member writes in place in
+`/etc/procServ.d`, with an editor, a shell redirection or `tee`, gets both from
+the default ACL of the directory. So does a `cp` over the existing file.
+
+A new file that `cp` or `mv` puts there keeps the mode of its source, and `mv`
+from the same filesystem also keeps its group and ACL. Set the group, mode and
+entries afterwards, as the member who owns the file:
+
+```bash
+chgrp ioc /etc/procServ.d/site.env
+chmod 0660 /etc/procServ.d/site.env
+setfacl -m g::rw-,u:ioc-srv:r-- /etc/procServ.d/site.env
+```
+
+These commands need no root access. Only when `root` owns the file, an
+administrator runs each of them with `sudo`.
+
+An IOC reads the file at its next start. When the service account cannot read
+it, every start is refused, and `ioc-runner start` names the file.
+
 ## Usage scenarios
 
 Choose placement by whether the value is shared or specific to an IOC.

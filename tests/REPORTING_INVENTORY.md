@@ -38,6 +38,13 @@ of the system lifecycle suite. It installs changed copies of the tree on a
 disposable host, reads the machine records of the suite, and reports one
 verdict for each row. It owns no product check ID and emits no shared record.
 
+`run-service-account-series.bash` is the mutation series of step S39 of the
+system lifecycle suite, of the ACL checks of S02 of the infrastructure suite,
+and of the checks of S16, S19 and S22 of the source regression suite that
+concern the service account. It changes a copy of the tree or an ACL entry of a
+disposable host, reads the machine records of one suite for each row, and
+reports one verdict. It owns no product check ID and emits no shared record.
+
 ## Fixed-Vector Rules
 
 Standalone installation boundary regressions in `test-install-boundaries.bash`

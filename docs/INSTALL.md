@@ -50,6 +50,8 @@ preflight requires both SELinux tools before any system mutation.
 > The script prints the resolved identity as its first banner - confirm it
 > before the run proceeds. The same overrides must then accompany every
 > `ioc-runner` invocation (both scripts resolve the same variables).
+> The service account must not be the account of an operator: the sudoers
+> policy excludes it, and it cannot write the configuration directory.
 
 The [setup environment reference](#setup-environment-and-launcher-forwarding)
 lists the variables the launcher forwards and the paths it sets itself.
@@ -316,11 +318,24 @@ useradd -r -M -d /nonexistent -g ioc -s /sbin/nologin -c "EPICS procServ Daemon 
 ```
 
 ### Shared configuration directory setup
-Create the directory where IOC configuration files reside. [PERMISSION_MODEL.md](PERMISSION_MODEL.md) lists the owner and mode it must carry.
+Create the directory where IOC configuration files reside. [PERMISSION_MODEL.md](PERMISSION_MODEL.md) lists the owner, mode and ACL it must carry.
+Members of `ioc` read and write its files. The service account `ioc-srv`
+belongs to that group, and its own ACL entry gives it read access only. The
+block also adds that entry to the files that the directory already holds, with
+the effect that [Setup-managed paths](PERMISSION_MODEL.md#setup-managed-paths)
+describes. It leaves a symbolic link and a file with several hard links as they
+are. Run it as one block and in this order: `setfacl` follows a symbolic link,
+so mode `2750` keeps a group member from exchanging a file for a link meanwhile,
+and the entry `g::rwx` restores the group, which a later `chmod` alone does not.
 ```bash
-mkdir -p /etc/procServ.d/
-chown root:ioc /etc/procServ.d/
-chmod 2770 /etc/procServ.d/
+mkdir -p /etc/procServ.d
+chown root:ioc /etc/procServ.d
+chmod 2750 /etc/procServ.d
+find -P /etc/procServ.d -maxdepth 1 -type f -links 1 -user ioc-srv -exec chown root -- {} +
+find -P /etc/procServ.d -maxdepth 1 -type f -links 1 -exec setfacl -m u:ioc-srv:r-- -- {} +
+setfacl -d -m u::rw-,u:ioc-srv:r--,g::rw-,m::rw-,o::--- /etc/procServ.d
+setfacl -m u::rwx,u:ioc-srv:r-x,g::rwx,m::rwx,o::--- /etc/procServ.d
+chmod 2770 /etc/procServ.d
 ```
 
 ### Restricted sudoers configuration
@@ -339,7 +354,7 @@ SYSTEMCTL_BIN="/usr/bin/systemctl"
 NAME_FIRST_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
 
 cat <<EOF > /etc/sudoers.d/10-epics-ioc
-%ioc ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+%ioc, !ioc-srv ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^stop epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^restart epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^status epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
@@ -358,7 +373,8 @@ chmod 0440 /etc/sudoers.d/10-epics-ioc
 The policy writes the name characters one at a time. Do not shorten the list
 to a range such as `A-Z`, because sudo reads a range by locale. The run-as
 specification `(root:!ALL)` names root as the only run-as user and makes sudo
-refuse the `-g` option.
+refuse the `-g` option. The user list excludes `ioc-srv`, which belongs to the
+group, so an IOC holds no delegation.
 
 On hosts with sudo < 1.9.10, the deployment script writes the glob form: one
 glob entry per verb, followed by two negated entries.
@@ -395,6 +411,11 @@ file that only root can read. A drop-in that replaces `ExecStart=` must start
 `launch-unit` as well. Its other commands, such as `ExecStartPre=`, do not
 receive the variables of the two files.
 
+`NoNewPrivileges=yes` keeps `procServ` and the IOC from gaining privileges
+through a setuid program such as `sudo`, or through file capabilities of an
+executable. An IOC that needs real-time priority gets it from `LimitRTPRIO=` in
+a drop-in.
+
 
 ```bash
 PROCSERV_BIN=$(command -v procServ)
@@ -404,7 +425,6 @@ cat <<EOF > /etc/systemd/system/epics-@.service
 Description=procServ for %i
 Wants=time-sync.target
 After=network.target remote-fs.target time-sync.target
-AssertFileNotEmpty=/etc/procServ.d/%i.conf
 StartLimitIntervalSec=0
 StartLimitBurst=5
 StartLimitAction=none
@@ -413,6 +433,7 @@ StartLimitAction=none
 Type=simple
 User=ioc-srv
 Group=ioc
+NoNewPrivileges=yes
 RuntimeDirectory=procserv/%i
 RuntimeDirectoryMode=0770
 RuntimeDirectoryPreserve=restart

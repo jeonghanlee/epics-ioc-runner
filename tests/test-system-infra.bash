@@ -141,6 +141,8 @@ function register_reporting_catalog {
     register_catalog_check "${SUITE_ID}.S02.conf-dir.exists" S02 REQUIRED direct-inspection "/etc/procServ.d exists."
     register_catalog_check "${SUITE_ID}.S02.conf-dir.owner" S02 BEHAVIOR direct-inspection "Configuration directory owner is root:ioc."
     register_catalog_check "${SUITE_ID}.S02.conf-dir.permission" S02 BEHAVIOR direct-inspection "Configuration directory permission is 2770."
+    register_catalog_check "${SUITE_ID}.S02.conf-dir.acl" S02 BEHAVIOR direct-inspection "The configuration directory gives ioc-srv read access and no write access, and the group both."
+    register_catalog_check "${SUITE_ID}.S02.conf-dir.default-acl" S02 BEHAVIOR direct-inspection "A new file in the configuration directory gives ioc-srv read access and no write access, and the group both."
     register_catalog_check "${SUITE_ID}.S02.sudoers-policy.exists" S02 REQUIRED direct-inspection "Sudoers policy exists."
     register_catalog_check "${SUITE_ID}.S02.sudoers-policy.owner" S02 BEHAVIOR direct-inspection "Sudoers policy owner is root:root."
     register_catalog_check "${SUITE_ID}.S02.sudoers-policy.permission" S02 BEHAVIOR direct-inspection "Sudoers policy permission is 0440."
@@ -186,6 +188,7 @@ function register_reporting_catalog {
     register_catalog_check "${SUITE_ID}.S06.first-bytes-equal-first-character-list" S06 BEHAVIOR real-path "The bytes that sudo authorizes at the start of a unit name equal the first-character list."
     register_catalog_check "${SUITE_ID}.S06.generated-lists-agree" S06 BEHAVIOR real-path "sudo answers generated argument lists as the name rule computes."
     register_catalog_check "${SUITE_ID}.S06.outsider-password-demanded" S06 BEHAVIOR real-path "sudo demands a password from a user outside ioc."
+    register_catalog_check "${SUITE_ID}.S06.service-account-password-demanded" S06 BEHAVIOR real-path "sudo demands a password from the service account, which the policy excludes."
     register_catalog_check "${SUITE_ID}.S07.selinux-active" S07 APPLICABILITY direct-inspection "SELinux is active on the installed host."
     register_catalog_check "${SUITE_ID}.S07.matchpathcon-available" S07 PREREQUISITE direct-inspection "/usr/sbin/matchpathcon is executable when SELinux is active."
     register_catalog_check "${SUITE_ID}.S07.sudoers-policy-context-valid" S07 BEHAVIOR real-path "The sudoers policy context matches active SELinux policy."
@@ -266,6 +269,24 @@ function verify_perm {
     verify_state "${expected_perm}" "${actual_perm}" "${check_prefix}.permission"
 }
 
+# Compares the entries of the configuration directory with the ones that setup
+# writes. The mode shows the mask of a directory with an ACL and not the entry
+# of the group, so the entries are read themselves.
+function verify_conf_dir_acl {
+    local acl=""
+
+    if [[ ! -d "${CONF_DIR}" ]]; then
+        report_record "${SUITE_ID}.S02.conf-dir.acl" SKIP "requires ${SUITE_ID}.S02.conf-dir.exists"
+        report_record "${SUITE_ID}.S02.conf-dir.default-acl" SKIP "requires ${SUITE_ID}.S02.conf-dir.exists"
+        return
+    fi
+    acl=$(getfacl -cp "${CONF_DIR}" 2>/dev/null | sed "/^$/d" || true)
+    verify_state "user::rwx user:${SYSTEM_USER}:r-x group::rwx mask::rwx other::---" \
+        "$(grep -v "^default:" <<< "${acl}" | paste -sd " " - || true)" "${SUITE_ID}.S02.conf-dir.acl"
+    verify_state "default:user::rw- default:user:${SYSTEM_USER}:r-- default:group::rw- default:mask::rw- default:other::---" \
+        "$(grep "^default:" <<< "${acl}" | paste -sd " " - || true)" "${SUITE_ID}.S02.conf-dir.default-acl"
+}
+
 function test_service_accounts {
     local step="$1"
     print_divider
@@ -288,6 +309,7 @@ function test_infrastructure_files {
     print_sub_divider
 
     verify_perm "${CONF_DIR}" "${OWNER_CONF_DIR}" "${PERM_CONF_DIR}" "${SUITE_ID}.S02.conf-dir"
+    verify_conf_dir_acl
     verify_perm "${SUDOERS_FILE}" "${OWNER_SYSTEM}" "${PERM_SUDOERS}" "${SUITE_ID}.S02.sudoers-policy"
     verify_perm "${SYSTEMD_TEMPLATE}" "${OWNER_SYSTEM}" "${PERM_SYSTEMD_TEMPLATE}" \
         "${SUITE_ID}.S02.systemd-template"

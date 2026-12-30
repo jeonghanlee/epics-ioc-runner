@@ -236,6 +236,9 @@ loader_lines_catalog S37 SYSTEM_CATALOG_ROWS
 # shellcheck source=tests/lib/test-environment-file-boundary.bash
 source "$(dirname "${BASH_SOURCE[0]}")/lib/test-environment-file-boundary.bash"
 environment_file_catalog S38 SYSTEM_CATALOG_ROWS
+# shellcheck source=tests/lib/test-service-account-boundary.bash
+source "$(dirname "${BASH_SOURCE[0]}")/lib/test-service-account-boundary.bash"
+service_account_catalog S39 SYSTEM_CATALOG_ROWS
 
 # Resolve the ioc-runner binary under test. IOC_RUNNER_TEST_MODE selects
 # the binary origin; the unset default is the source tree, matching the
@@ -366,7 +369,7 @@ function initialize_reporting {
     local -a step_ids=(P00)
     local index=0
 
-    for ((index = 1; index <= 38; index += 1)); do
+    for ((index = 1; index <= 39; index += 1)); do
         printf -v step_id 'S%02d' "${index}"
         step_ids+=("${step_id}")
     done
@@ -548,6 +551,7 @@ function _handle_exit {
         T5_CREATED_USER=""
     fi
     _environment_file_cleanup
+    _service_account_cleanup
     if [[ -n "${T1_CREATED_USER:-}" ]] && id "${T1_CREATED_USER}" &>/dev/null; then
         userdel "${T1_CREATED_USER}" 2>/dev/null || true
         T1_CREATED_USER=""
@@ -2805,6 +2809,7 @@ function run_all_tests {
         "test_generated_startup"
         "test_loader_lines"
         "test_environment_file_boundary"
+        "test_service_account_boundary"
     )
 
     local step=1

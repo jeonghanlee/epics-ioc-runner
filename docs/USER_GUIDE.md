@@ -168,7 +168,9 @@ their field-specific validation.
 
 Put host-common environment values in optional `site.env` beside the IOC
 configurations. Each system/local IOC reads it before its own configuration;
-per-IOC values take precedence. See [network environment](NETWORK_ENV.md).
+per-IOC values take precedence. See [network environment](NETWORK_ENV.md), and
+for a file that is copied or moved into place
+[create and replace site.env](NETWORK_ENV.md#create-and-replace-siteenv).
 
 ## Attach to the IOC console
 

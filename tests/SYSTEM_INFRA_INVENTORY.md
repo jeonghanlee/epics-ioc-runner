@@ -8,11 +8,11 @@ Expected Counts: [`reporting-counts.csv`](reporting-counts.csv)
 
 - `system-infra.P00.root-required` governs every numbered STEP.
 - Each S02 existence check governs the owner and permission checks for the same
-  installed path.
+  installed path, and for the configuration directory also the two ACL checks.
 - The S02 sudoers existence check also governs S03 and S06.
 - The S02 logrotate-policy existence check also governs S04.
 - S06 probe-account availability and the default sudoers locale govern the
-  fifteen S06 checks that ask sudo. Probe-account availability also governs
+  sixteen S06 checks that ask sudo. Probe-account availability also governs
   the S06 UTF-8 locale check, which governs `utf8-caller-name-refused`.
 - S07 SELinux applicability governs the context-tool and policy-context checks.
 - S07 `/usr/sbin/matchpathcon` availability and the matching S02 policy-file
@@ -22,7 +22,7 @@ Expected Counts: [`reporting-counts.csv`](reporting-counts.csv)
 
 ## Test Method Assignment
 
-The S03 sudoers syntax check, the S04 logrotate syntax check, the fifteen S06
+The S03 sudoers syntax check, the S04 logrotate syntax check, the sixteen S06
 checks that ask sudo, and the two S07 policy-context checks use `real-path`.
 All other rows use `direct-inspection` against the actual installed host state.
 
@@ -35,16 +35,16 @@ All other rows use `direct-inspection` against the actual installed host state.
 - The S05 missing-include branch closes include-directive-exists as FAIL and
   include-directive-final as SKIP. The present branch closes both normally.
 - The S06 missing-policy branch reuses the S02 sudoers existence result instead
-  of creating a duplicate identity. Both policy forms run the same nineteen
+  of creating a duplicate identity. Both policy forms run the same twenty
   checks. A tool of the step that `PATH` does not hold, an account that cannot
   be created, or an existing account of a probe name without the groups the
   step needs closes probe-accounts-available, utf8-locale-available and the
-  fifteen checks that ask sudo as SKIP. `BOUNDARY_TOOLS` in
+  sixteen checks that ask sudo as SKIP. `BOUNDARY_TOOLS` in
   `tests/lib/test-sudoers-boundary.bash` lists the tools. A sudoers
-  locale other than `C` closes sudoers-locale-default and those fifteen checks
+  locale other than `C` closes sudoers-locale-default and those sixteen checks
   as SKIP. A missing `en_US.UTF-8` locale closes utf8-locale-available and
   utf8-caller-name-refused as SKIP. A policy file that changes while the step
-  asks sudo closes the fifteen checks as FAIL.
+  asks sudo closes the sixteen checks as FAIL.
 - The S07 inactive-SELinux branch closes all four identities as NA. On an
   active host, an unavailable `/usr/sbin/matchpathcon` fails its prerequisite
   and skips both context checks; a missing policy file skips only its matching
@@ -60,6 +60,8 @@ All other rows use `direct-inspection` against the actual installed host state.
 | S02 | `system-infra.S02.conf-dir.exists` | `REQUIRED` | `/etc/procServ.d` exists. |
 | S02 | `system-infra.S02.conf-dir.owner` | `BEHAVIOR` | Configuration directory owner is `root:ioc`. |
 | S02 | `system-infra.S02.conf-dir.permission` | `BEHAVIOR` | Configuration directory permission is `2770`. |
+| S02 | `system-infra.S02.conf-dir.acl` | `BEHAVIOR` | The ACL of the configuration directory gives `ioc-srv` read access and no write access, and the group both. |
+| S02 | `system-infra.S02.conf-dir.default-acl` | `BEHAVIOR` | The default ACL gives the same access to a new file. |
 | S02 | `system-infra.S02.sudoers-policy.exists` | `REQUIRED` | `/etc/sudoers.d/10-epics-ioc` exists. |
 | S02 | `system-infra.S02.sudoers-policy.owner` | `BEHAVIOR` | Sudoers policy owner is `root:root`. |
 | S02 | `system-infra.S02.sudoers-policy.permission` | `BEHAVIOR` | Sudoers policy permission is `0440`. |
@@ -105,6 +107,7 @@ All other rows use `direct-inspection` against the actual installed host state.
 | S06 | `system-infra.S06.first-bytes-equal-first-character-list` | `BEHAVIOR` | The bytes that sudo authorizes at the start of a unit name equal the first-character list. |
 | S06 | `system-infra.S06.generated-lists-agree` | `BEHAVIOR` | sudo answers generated argument lists as the name rule computes. |
 | S06 | `system-infra.S06.outsider-password-demanded` | `BEHAVIOR` | sudo demands a password from a user outside `ioc`. |
+| S06 | `system-infra.S06.service-account-password-demanded` | `BEHAVIOR` | sudo demands a password from `ioc-srv`, which the policy excludes. |
 | S07 | `system-infra.S07.selinux-active` | `APPLICABILITY` | SELinux is active on the installed host. |
 | S07 | `system-infra.S07.matchpathcon-available` | `PREREQUISITE` | `/usr/sbin/matchpathcon` is executable when SELinux is active. |
 | S07 | `system-infra.S07.sudoers-policy-context-valid` | `BEHAVIOR` | The sudoers policy context matches active SELinux policy. |

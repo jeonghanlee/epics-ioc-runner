@@ -78,6 +78,7 @@ declare -g -a SOURCE_CHECK_IDS=(
     "${SUITE_ID}.S16.templates.must-agree"
     "${SUITE_ID}.S16.restart-directives.present"
     "${SUITE_ID}.S16.runtime-directory-preserve.present"
+    "${SUITE_ID}.S16.system-template.no-new-privileges"
     "${SUITE_ID}.S16.launch-arguments.extracted"
     "${SUITE_ID}.S16.launch-arguments.must-agree"
     "${SUITE_ID}.S16.launch-arguments.command-tail-agree"
@@ -157,6 +158,9 @@ declare -g -a SOURCE_CHECK_IDS=(
     "${SUITE_ID}.S22.reject-context.setup-exits-one"
     "${SUITE_ID}.S22.reject-context.verification-failed"
     "${SUITE_ID}.S22.reject-context.success-banner-absent"
+    "${SUITE_ID}.S22.conf-files.link-target-unchanged"
+    "${SUITE_ID}.S22.conf-files.readable-not-writable"
+    "${SUITE_ID}.S22.conf-files.not-owned-by-service-account"
     "${SUITE_ID}.S23.absent-parent.setup-exits-zero"
     "${SUITE_ID}.S23.absent-parent.runner-deployed"
     "${SUITE_ID}.S23.default.parent-unchanged"
@@ -1115,7 +1119,7 @@ function _unit_must_agree_block {
     run_as_invoker awk '/<<EOF/{cap=1;buf="";next} cap&&/^[[:space:]]*EOF[[:space:]]*$/{if(buf~/Description=procServ for/){printf "%s",buf;exit} cap=0;next} cap{buf=buf $0 "\n"}' \
         "${source_file}" \
         | sed 's/${procserv_bin}/@BIN@/g; s/${RESOLVED_PROCSERV_BIN}/@BIN@/g; s/${LOG_DIR}/@LOGDIR@/g; s/${SYSTEM_LOG_DIR}/@LOGDIR@/g; s/${runner_bin}/@RUNNER@/g; s/${RUNNER_SCRIPT_DEST}/@RUNNER@/g' \
-        | grep -vE '^(Description=|Wants=|After=|UMask=|User=|Group=|WantedBy=)'
+        | grep -vE '^(Description=|Wants=|After=|UMask=|User=|Group=|NoNewPrivileges=|WantedBy=)'
 }
 
 # Verifies the rows that must agree between the local and system procServ unit
@@ -1131,6 +1135,7 @@ function test_unit_template_contract {
     local restart_row
     local restart_rows="all"
     local preserve_state="present"
+    local no_new_privileges="present"
     local source_file
 
     print_divider
@@ -1180,6 +1185,14 @@ function test_unit_template_contract {
     done
     verify_state "present" "${preserve_state}" \
         "${SUITE_ID}.S16.runtime-directory-preserve.present"
+
+    # Only the system unit runs an IOC as an account of its own, so only that
+    # template carries the row and the comparison above leaves it out.
+    if ! run_as_invoker grep -qxF "NoNewPrivileges=yes" "${setup_script}"; then
+        no_new_privileges="missing"
+    fi
+    verify_state "present" "${no_new_privileges}" \
+        "${SUITE_ID}.S16.system-template.no-new-privileges"
 
     _launch_arguments_contract
 }
@@ -1419,7 +1432,7 @@ function declared_default_value {
 
 # Prints the entries of one sudoers policy form as the setup source writes
 # them: the body of the numbered `cat <<EOF > "${tmp_sudoers}"` here-document
-# without its comment lines, with the three variables it uses resolved to
+# without its comment lines, with the four variables it uses resolved to
 # their declared defaults and the two escapes of an unquoted here-document
 # (a doubled backslash and a backslash before a dollar sign) reduced. This
 # reads the source text only; it does not run setup.
@@ -1427,6 +1440,7 @@ function setup_sudoers_entries {
     local source_text="$1"
     local wanted="$2"
     local group=""
+    local account=""
     local systemctl=""
     local first_chars=""
     local line=""
@@ -1444,11 +1458,14 @@ function setup_sudoers_entries {
     # shellcheck disable=SC2016
     local group_reference='${SYSTEM_GROUP}'
     # shellcheck disable=SC2016
+    local account_reference='${SYSTEM_USER}'
+    # shellcheck disable=SC2016
     local systemctl_reference='${SYSTEMCTL_BIN}'
     # shellcheck disable=SC2016
     local first_chars_reference='${SUDOERS_NAME_FIRST_CHARS}'
 
     group=$(declared_default_value "${source_text}" SYSTEM_GROUP) || return 1
+    account=$(declared_default_value "${source_text}" SYSTEM_USER) || return 1
     systemctl=$(declared_default_value "${source_text}" SYSTEMCTL_BIN) || return 1
     first_chars=$(declared_default_value "${source_text}" SUDOERS_NAME_FIRST_CHARS) || return 1
 
@@ -1470,6 +1487,7 @@ function setup_sudoers_entries {
             continue
         fi
         line="${line//"${group_reference}"/${group}}"
+        line="${line//"${account_reference}"/${account}}"
         line="${line//"${systemctl_reference}"/${systemctl}}"
         line="${line//"${first_chars_reference}"/${first_chars}}"
         line="${line//"${backslash}${backslash}"/${marker}}"
@@ -2002,6 +2020,7 @@ function test_setup_path_type_expectations {
     local missing_matchpathcon_rc=0
     local reject_context_output=""
     local reject_context_rc=0
+    local conf_files_state=""
     local policy_paths_processed="false"
     local sentinel_state=""
     local check_id=""
@@ -2027,6 +2046,9 @@ function test_setup_path_type_expectations {
         "${SUITE_ID}.S22.reject-context.setup-exits-one"
         "${SUITE_ID}.S22.reject-context.verification-failed"
         "${SUITE_ID}.S22.reject-context.success-banner-absent"
+        "${SUITE_ID}.S22.conf-files.link-target-unchanged"
+        "${SUITE_ID}.S22.conf-files.readable-not-writable"
+        "${SUITE_ID}.S22.conf-files.not-owned-by-service-account"
     )
 
     print_divider
@@ -2165,6 +2187,18 @@ function test_setup_path_type_expectations {
     verify_output_absent "${reject_context_output}" \
         "Secure system infrastructure setup completed." \
         "${SUITE_ID}.S22.reject-context.success-banner-absent"
+
+    # A directory that already holds files, and a link that a member placed.
+    unshare --mount --propagation private -- /bin/bash -p \
+        "${helper}" "${REPO_TOP}" "${work}/conf-files" conf-files \
+        "${INVOKING_USER}" >/dev/null 2>&1 || true
+    conf_files_state=$(cat "${work}/conf-files/conf-files.txt" 2>/dev/null || true)
+    verify_output_contains "${conf_files_state}" "link-target unchanged" \
+        "${SUITE_ID}.S22.conf-files.link-target-unchanged"
+    verify_output_contains "${conf_files_state}" "access 0600=r- 0644=r- 0660=r- own=r-" \
+        "${SUITE_ID}.S22.conf-files.readable-not-writable"
+    verify_output_contains "${conf_files_state}" "owned-by-service-account 0" \
+        "${SUITE_ID}.S22.conf-files.not-owned-by-service-account"
 
     case "${work}" in
         /tmp/ioc-runner-setup-type.*) rm -rf -- "${work}" ;;

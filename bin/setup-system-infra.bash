@@ -56,6 +56,8 @@ declare -g VERIFY_PASS=0
 declare -g VERIFY_FAIL=0
 
 declare -g PERM_CONF_DIR="2770"
+# Mode of the configuration directory while setup changes the ACL of its files.
+declare -g PERM_CONF_DIR_CLOSED="2750"
 declare -g PERM_LOG_DIR="2775"
 declare -g PERM_SUDOERS="0440"
 declare -g PERM_SYSTEMD_TEMPLATE="0644"
@@ -64,6 +66,9 @@ declare -g PERM_RUNNER_SCRIPT="0755"
 declare -g PERM_BASH_COMP="0644"
 declare -g PERM_BACKUP_DIR="0700"
 declare -g OWNER_CONF_DIR="root:${SYSTEM_GROUP}"
+# ACL of the configuration directory, and the entries that a new file inherits.
+declare -g -a CONF_DIR_ACL=("user::rwx" "user:${SYSTEM_USER}:r-x" "group::rwx" "mask::rwx" "other::---")
+declare -g -a CONF_DIR_DEFAULT_ACL=("user::rw-" "user:${SYSTEM_USER}:r--" "group::rw-" "mask::rw-" "other::---")
 declare -g OWNER_LOG_DIR="root:${SYSTEM_GROUP}"
 declare -g OWNER_SYSTEM="root:root"
 
@@ -198,7 +203,8 @@ function sudo_supports_regex_args {
     # caught by the FULL_SETUP_MODE preflight, so this helper assumes
     # sudo is on PATH.
     local raw
-    if ! raw=$(sudo -V 2>/dev/null | head -n 1); then
+    # The text is matched in English, so it does not follow the caller's locale.
+    if ! raw=$(LC_ALL=C sudo -V 2>/dev/null | head -n 1); then
         _log "WARN" "sudo -V failed; falling back to glob-form sudoers policy."
         return 1
     fi
@@ -223,6 +229,64 @@ function sudo_supports_regex_args {
         return 0
     fi
     return 1
+}
+
+# Reads the ACL back: the exit status of setfacl alone does not prove that the
+# entries landed as written on every filesystem.
+function verify_acl_entries {
+    local path="$1"
+    local label="$2"
+    local acl_out=""
+    local acl_missing=""
+    local acl_entry=""
+    shift 2
+
+    acl_out=$(getfacl -p --omit-header "${path}" 2>/dev/null || printf "")
+    for acl_entry in "$@"; do
+        if ! grep -qFx -- "${acl_entry}" <<< "${acl_out}"; then
+            acl_missing+=" ${acl_entry}"
+        fi
+    done
+    if [[ -z "${acl_missing}" ]]; then
+        _log "SUCCESS" "Verify PASSED : ${label} on ${path}"
+        (( VERIFY_PASS++ )) || true
+    else
+        _log "ERROR" "Verify FAILED : ${label} missing on ${path}:${acl_missing}"
+        (( VERIFY_FAIL++ )) || true
+    fi
+}
+
+# Gives the service account read access to the configuration directory and no
+# write access, while the group keeps both. The account belongs to the group,
+# so its own named entry decides before the group entry does.
+#
+# Every group member can place a link or exchange an entry here, and setfacl
+# follows a link, so the directory is closed to the group before the files are
+# listed and until the caller restores its mode. The account can still read the
+# files meanwhile. An entry that is no regular file with one link is left alone.
+# The group entry is written out, because a mode set on a directory with an ACL
+# changes the mask and not that entry.
+function restrict_conf_dir_for_service_account {
+    local entry=""
+    local -a files=()
+
+    chmod "${PERM_CONF_DIR_CLOSED}" "${CONF_DIR}"
+    while IFS= read -r -d "" entry; do
+        if [[ -f "${entry}" && ! -L "${entry}" && "$(stat -c "%h" "${entry}")" == "1" ]]; then
+            files+=("${entry}")
+        else
+            _log "WARN" "Not a regular file with one link, left as it is: ${entry}"
+        fi
+    done < <(find -P "${CONF_DIR}" -mindepth 1 -maxdepth 1 -print0)
+    for entry in "${files[@]}"; do
+        # An owner can write a file and change its ACL whatever the entries say.
+        if [[ "$(stat -c "%U" "${entry}")" == "${SYSTEM_USER}" ]]; then
+            chown root "${entry}"
+        fi
+        setfacl -m "u:${SYSTEM_USER}:r--" -- "${entry}"
+    done
+    setfacl -d -m "$(IFS=,; printf "%s" "${CONF_DIR_DEFAULT_ACL[*]}")" "${CONF_DIR}"
+    setfacl -m "$(IFS=,; printf "%s" "${CONF_DIR_ACL[*]}")" "${CONF_DIR}"
 }
 
 function verify_path {
@@ -439,7 +503,7 @@ function backup_if_exists {
 # and the unit template stage inside their target directories, #107).
 # Unconditional: the CLI-wrapper mode stages files too. The #107 gate
 # evidence holds: this trap shape preserves a top-level exit 1.
-trap 'rm -f "${tmp_sudoers:-}" "${tmp_logrotate:-}" "${tmp_runner:-}" "${tmp_comp:-}" "${tmp_unit:-}"' EXIT
+trap '[[ -z "${conf_dir_closed:-}" ]] || chmod "${PERM_CONF_DIR}" "${CONF_DIR}"; rm -f "${tmp_sudoers:-}" "${tmp_logrotate:-}" "${tmp_runner:-}" "${tmp_comp:-}" "${tmp_unit:-}"' EXIT
 
 # Make the resolved service identity visible before any mutation uses it
 # (#87): an IOC_RUNNER_SYSTEM_USER/GROUP override dropped by sudo's env
@@ -524,11 +588,23 @@ if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
     _log "INFO" "STEP 2: Shared Configuration Directory Setup (Strict ACL)"
     print_sub_divider
 
+    if [[ -L "${CONF_DIR}" || ( -e "${CONF_DIR}" && ! -d "${CONF_DIR}" ) ]]; then
+        _log "ERROR" "${CONF_DIR} is not a real directory."
+        exit 1
+    fi
     mkdir -p "${CONF_DIR}"
     chown "${OWNER_CONF_DIR}" "${CONF_DIR}"
+    if [[ ${FULL_SETUP_MODE} -eq 1 ]]; then
+        conf_dir_closed=1   # the EXIT trap opens the directory again
+        restrict_conf_dir_for_service_account
+    fi
     chmod "${PERM_CONF_DIR}" "${CONF_DIR}"
+    conf_dir_closed=""
     verify_path "${CONF_DIR}" "${OWNER_CONF_DIR}" "${PERM_CONF_DIR}" directory \
         "Configured directory: ${CONF_DIR} (${OWNER_CONF_DIR}, ${PERM_CONF_DIR})"
+    if [[ ${FULL_SETUP_MODE} -eq 1 ]]; then
+        verify_acl_entries "${CONF_DIR}" "ACL entries" "${CONF_DIR_ACL[@]}" "${CONF_DIR_DEFAULT_ACL[@]/#/default:}"
+    fi
 
     if [[ ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
         # The s6 scan directory. A build-time directory under /run is a
@@ -553,8 +629,9 @@ if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
     tmp_sudoers=$(mktemp)
 
     # Both forms name root as the only run-as user, and the group list !ALL
-    # makes sudo refuse the -g option. The continuation lines carry the
-    # indentation of the rendered policy for the default group name.
+    # makes sudo refuse the -g option. The service account belongs to the group
+    # and is excluded, so an IOC holds no delegation. The continuation lines
+    # carry the indentation that the policy had without the exclusion.
     if sudo_supports_regex_args; then
         # Anchored-regex form for sudo 1.9.10 or later. Each entry binds the
         # whole argument string between ^ and $ to the name rule of
@@ -562,7 +639,7 @@ if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
         # to 63 characters of the name alphabet.
         cat <<EOF > "${tmp_sudoers}"
 # /etc/sudoers.d/10-epics-ioc
-%${SYSTEM_GROUP} ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
+%${SYSTEM_GROUP}, !${SYSTEM_USER} ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^stop epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^restart epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^status epics-@[${SUDOERS_NAME_FIRST_CHARS}][${SUDOERS_NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
@@ -584,7 +661,7 @@ EOF
 # sudo 1.9.10 introduced. A '*' also matches spaces and '/', so the two
 # negated entries at the end refuse what the verb entries alone would
 # accept beyond one unit of a valid name. See docs/PERMISSION_MODEL.md.
-%${SYSTEM_GROUP} ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} start epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
+%${SYSTEM_GROUP}, !${SYSTEM_USER} ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} start epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
                                ${SYSTEMCTL_BIN} stop epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
                                ${SYSTEMCTL_BIN} restart epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
                                ${SYSTEMCTL_BIN} status epics-@[${SUDOERS_NAME_FIRST_CHARS}]*.service, \\
@@ -637,22 +714,8 @@ EOF
     setfacl -d -m o::r-- "${SYSTEM_LOG_DIR}"
     setfacl -d -m m::rw "${SYSTEM_LOG_DIR}"
 
-    # Read the ACL back: setfacl exit status alone does not prove the
-    # three default entries landed as written on every filesystem.
-    acl_out=$(getfacl -p --omit-header "${SYSTEM_LOG_DIR}" 2>/dev/null || printf "")
-    acl_missing=""
-    for acl_entry in "default:group:${SYSTEM_GROUP}:rw-" "default:other::r--" "default:mask::rw-"; do
-        if ! grep -qFx -- "${acl_entry}" <<< "${acl_out}"; then
-            acl_missing+=" ${acl_entry}"
-        fi
-    done
-    if [[ -z "${acl_missing}" ]]; then
-        _log "SUCCESS" "Verify PASSED : default ACLs on ${SYSTEM_LOG_DIR}"
-        (( VERIFY_PASS++ )) || true
-    else
-        _log "ERROR" "Verify FAILED : default ACL entries missing on ${SYSTEM_LOG_DIR}:${acl_missing}"
-        (( VERIFY_FAIL++ )) || true
-    fi
+    verify_acl_entries "${SYSTEM_LOG_DIR}" "default ACLs" \
+        "default:group:${SYSTEM_GROUP}:rw-" "default:other::r--" "default:mask::rw-"
 
     verify_path "${SYSTEM_LOG_DIR}" "${OWNER_LOG_DIR}" "${PERM_LOG_DIR}" directory \
         "System log directory ready: ${SYSTEM_LOG_DIR} (${OWNER_LOG_DIR}, ${PERM_LOG_DIR})"
@@ -675,7 +738,6 @@ EOF
 Description=procServ for %i
 Wants=time-sync.target
 After=network.target remote-fs.target time-sync.target
-AssertFileNotEmpty=${CONF_DIR}/%i.conf
 StartLimitIntervalSec=0
 StartLimitBurst=5
 StartLimitAction=none
@@ -684,6 +746,7 @@ StartLimitAction=none
 Type=simple
 User=${SYSTEM_USER}
 Group=${SYSTEM_GROUP}
+NoNewPrivileges=yes
 RuntimeDirectory=procserv/%i
 RuntimeDirectoryMode=0770
 RuntimeDirectoryPreserve=restart

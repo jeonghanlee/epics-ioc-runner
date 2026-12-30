@@ -1137,7 +1137,6 @@ function deploy_local_template {
     cat > "${tmp_tpl}" <<EOF
 [Unit]
 Description=procServ for %i (Local User)
-AssertFileNotEmpty=${CONF_DIR}/%i.conf
 StartLimitIntervalSec=0
 StartLimitBurst=5
 StartLimitAction=none

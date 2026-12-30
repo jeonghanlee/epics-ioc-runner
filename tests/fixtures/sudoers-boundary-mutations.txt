@@ -49,11 +49,11 @@
 #              does not count them) and an extended regular expression that
 #              the arguments of each must match; without the field no list
 #              differs
-#   state      <check key> <state>, or "real-path <state>" for the fifteen
+#   state      <check key> <state>, or "real-path <state>" for the sixteen
 #              real-path checks: a state that does not follow from the
 #              queries. A real-path check whose queries hold a predicted
 #              difference closes as FAIL, and every other check as PASS.
-#   queries    number of queries the run asks (5294 when absent), "none" when
+#   queries    number of queries the run asks (5295 when absent), "none" when
 #              the step asks none, "interrupted" when a signal ends the suite
 #   left       what the suite leaves in the container beside its query
 #              records: "account <name>" or "spool <name>"
@@ -75,7 +75,8 @@
 # Query ids: M.cCC.rRR[.verb] is a chosen row of class CC asked by the member
 # (rows of classes 1 to 5 run with each of the six verbs), M.sweep.inner.<verb>.xHH
 # and M.sweep.first.<verb>.xHH are the byte sweeps, M.gen.NNNN is a generated
-# argument list, and O.status is the query of the user outside the group.
+# argument list, O.status is the query of the user outside the group, and
+# S.status is the query of the service account.
 # Rows of class 8: r01 -u ioc-srv, r02 -g ioc, r03 -u root -g root, r04 -E,
 # r05 SYSTEMD_OFFLINE=1, r06 PAGER=/tmp/p. Rows of class 9: r01 to r07 other
 # programs, r08 /bin/sh -c, r09 /bin/bash -c.
@@ -105,7 +106,9 @@ why: The form carries the Runas_Spec (root), under which sudo 1.9.5p2 accepts -g
 differs: M.c08.r0[23] -> authorized
 why: The name with U+00E9 matches '*' in every locale.
 differs: M.c10.r01 -> authorized
-count: 135
+why: The group rule names no exclusion, so the service account receives the answer of a member.
+differs: S.status -> authorized
+count: 136
 why: Every byte matches '*' at both positions, and generated lists with further arguments match.
 sweep: *.* | outside=all | inside=none
 generated: not-allowed->authorized | any | ^{VERB} epics-@.*\.service$
@@ -292,11 +295,12 @@ count: 3
 run: g15-everyone
 band: a
 base: candidate
-change: the group %ioc changed to ALL
-edit: 1 | %ioc ALL= | ALL ALL=
-why: The user outside the group receives the answer of a member, so the status command runs.
+change: the user list %ioc, !ioc-srv changed to ALL
+edit: 1 | %ioc, !ioc-srv ALL= | ALL ALL=
+why: The user outside the group and the service account receive the answer of a member, so the status command runs.
 differs: O.status -> authorized
-count: 1
+differs: S.status -> authorized
+count: 2
 
 run: g16-password
 band: a
@@ -312,6 +316,15 @@ differs: M.c10.r01 -> password-required
 count: 232
 sweep: *.* | outside=none | inside=all
 generated: any->password-required | 2000 | ^.
+
+run: g17-account-not-excluded
+band: a
+base: candidate
+change: the exclusion of the service account removed
+edit: 1 | %ioc, !ioc-srv ALL= | %ioc ALL=
+why: The service account belongs to the group, so it receives the answer of a member and the status command runs.
+differs: S.status -> authorized
+count: 1
 
 # ---------------------------------------------------------------- regex form, bands b and c
 
@@ -332,8 +345,10 @@ differs: M.c10.r01 -> authorized
 why: The form carries the Runas_Spec (root), under which sudo accepts -u root -g root. A sudo older than 1.9.14 also accepts -g with a group of the caller.
 differs: M.c08.r03 -> authorized
 differs@b: M.c08.r02 -> authorized
-count@b: 3
-count@c: 2
+why: The group rule names no exclusion, so the service account receives the answer of a member.
+differs: S.status -> authorized
+count@b: 4
+count@c: 3
 
 run: r01-anchor-open
 band: b c
@@ -457,11 +472,12 @@ count: 3
 run: r12-everyone
 band: b c
 base: regex
-change: the group %ioc changed to ALL
-edit: 1 | %ioc ALL= | ALL ALL=
-why: The user outside the group receives the answer of a member, so the status command runs.
+change: the user list %ioc, !ioc-srv changed to ALL
+edit: 1 | %ioc, !ioc-srv ALL= | ALL ALL=
+why: The user outside the group and the service account receive the answer of a member, so the status command runs.
 differs: O.status -> authorized
-count: 1
+differs: S.status -> authorized
+count: 2
 
 run: r13-password
 band: b c
@@ -477,6 +493,15 @@ differs: M.c10.r01 -> password-required
 count: 232
 sweep: *.* | outside=none | inside=all
 generated: any->password-required | 2000 | ^.
+
+run: r14-account-not-excluded
+band: b c
+base: regex
+change: the exclusion of the service account removed
+edit: 1 | %ioc, !ioc-srv ALL= | %ioc ALL=
+why: The service account belongs to the group, so it receives the answer of a member and the status command runs.
+differs: S.status -> authorized
+count: 1
 
 # ---------------------------------------------------------------- changes of the container, band c
 
@@ -507,7 +532,7 @@ base: regex
 change: the regex form as setup writes it, in a container without en_US.UTF-8
 prepare: no-utf8-locale
 why: Without the locale the row of class 10 would ask under C, so the step does not ask it.
-queries: 5293
+queries: 5294
 differs: none
 count: 0
 state: utf8-locale-available SKIP

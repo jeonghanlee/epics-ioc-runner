@@ -9,7 +9,7 @@
 # and runs the suite there. It then compares what the run recorded with what
 # the table predicts: the chosen queries whose outcome differs and the
 # outcome each takes, the bytes of the two sweeps, the generated lists that
-# differ, the states of the nineteen checks, and what the suite left in the
+# differ, the states of the twenty checks, and what the suite left in the
 # container. A run counts only when all of them agree and the policy that the
 # suite read has the hash of the file that was built.
 #
@@ -79,7 +79,7 @@ readonly -a TEST_FILES=(
 readonly SYSTEMCTL_BIN="/usr/bin/systemctl"
 readonly FIRST_CHARS='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_'
 readonly QUESTION_MARKS='????????????????????????????????????????????????????????????????'
-readonly QUERIES_PER_RUN=5294
+readonly QUERIES_PER_RUN=5295
 readonly STEP_PREFIX="system-infra.S06."
 
 # Text that the library puts before the arguments of a list query, and the
@@ -90,7 +90,7 @@ readonly VERB_PATTERN='(start|stop|restart|status|enable|disable)'
 readonly VALID_UNIT_PATTERN='epics-@(a|goodname|my_ioc|my-ioc|_9)\.service'
 readonly NAME_65='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abc'
 
-# The nineteen checks of the step, and the query group whose differences
+# The twenty checks of the step, and the query group whose differences
 # close each real-path check as FAIL.
 readonly -a CHECK_KEYS=(
     policy-form-matches-sudo-version probe-accounts-available
@@ -101,7 +101,7 @@ readonly -a CHECK_KEYS=(
     runas-and-environment-refused other-program-refused
     utf8-caller-name-refused inner-bytes-equal-name-alphabet
     first-bytes-equal-first-character-list generated-lists-agree
-    outsider-password-demanded
+    outsider-password-demanded service-account-password-demanded
 )
 readonly -A GROUP_CHECK=(
     [c00]="inside-set-authorized" [c01]="extra-unit-refused"
@@ -113,6 +113,7 @@ readonly -A GROUP_CHECK=(
     [sweep-inner]="inner-bytes-equal-name-alphabet"
     [sweep-first]="first-bytes-equal-first-character-list"
     [generated]="generated-lists-agree" [outsider]="outsider-password-demanded"
+    [account]="service-account-password-demanded"
 )
 
 # Query records of the shipped policy that confirm the three outcomes.
@@ -120,6 +121,7 @@ readonly -a CONTROL_RECORDS=(
     "M.c00.r01 authorized"
     "M.c09.r07 not-allowed"
     "O.status password-required"
+    "S.status password-required"
 )
 
 if [[ -t 1 ]]; then
@@ -865,7 +867,7 @@ function compute_sweep_sets {
 }
 
 # Prints the group of a query id: the class of a chosen row, a sweep, the
-# generated lists or the user outside the group.
+# generated lists, the user outside the group or the service account.
 function group_of_query {
     local query_id="$1"
 
@@ -875,6 +877,7 @@ function group_of_query {
         M.sweep.first.*) printf 'sweep-first' ;;
         M.gen.*)         printf 'generated' ;;
         O.*)             printf 'outsider' ;;
+        S.*)             printf 'account' ;;
         *)               printf 'unknown' ;;
     esac
 }
@@ -1048,7 +1051,7 @@ function compare_generated {
     fi
 }
 
-# Writes the states that the table predicts for the nineteen checks, as
+# Writes the states that the table predicts for the twenty checks, as
 # sorted "<check key> <state>" lines: PASS, FAIL for a real-path check whose
 # group holds a predicted difference, and the states the block names itself.
 # A state of the block that names no check yields an UNKNOWN-CHECK line.
@@ -1222,7 +1225,7 @@ function judge_records {
         fi
     fi
 
-    # The states of the nineteen checks.
+    # The states of the twenty checks.
     predict_states "${run}" "${groups}" "${run_dir}/predicted-states.txt"
     if grep -q '^UNKNOWN-CHECK ' "${run_dir}/predicted-states.txt"; then
         conclude incomplete "a state of the run table names no check"

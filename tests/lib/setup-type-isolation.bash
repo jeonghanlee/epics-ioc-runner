@@ -41,7 +41,7 @@ if ! id -u "${INVOKING_USER}" >/dev/null 2>&1; then
     die "the invoking user is not resolvable"
 fi
 case "${FIXTURE_MODE}" in
-    impostor|valid|selinux-valid|selinux-missing-restorecon|selinux-missing-matchpathcon|selinux-reject-context) ;;
+    impostor|valid|selinux-valid|selinux-missing-restorecon|selinux-missing-matchpathcon|selinux-reject-context|conf-files) ;;
     *) die "unsupported fixture mode" ;;
 esac
 if [[ /proc/self/ns/mnt -ef /proc/1/ns/mnt ]]; then
@@ -133,6 +133,23 @@ case "${FIXTURE_MODE}" in
         ;;
 esac
 
+# A directory without an ACL that holds files of an earlier installation, one
+# that the service account created, and a link to a file that only root can read.
+if [[ "${FIXTURE_MODE}" == "conf-files" ]]; then
+    for file_mode in 0600 0644 0660; do
+        printf 'A=1\n' > "${CONF_MOUNT}/${file_mode}.conf"
+        chgrp ioc "${CONF_MOUNT}/${file_mode}.conf"
+        chmod "${file_mode}" "${CONF_MOUNT}/${file_mode}.conf"
+    done
+    printf 'A=1\n' > "${CONF_MOUNT}/own.conf"
+    chown ioc-srv:ioc "${CONF_MOUNT}/own.conf"
+    chmod 0644 "${CONF_MOUNT}/own.conf"
+    printf 'A=1\n' > "${WORK_DIR}/root-only"
+    chmod 0600 "${WORK_DIR}/root-only"
+    ln -s "${WORK_DIR}/root-only" "${CONF_MOUNT}/link.conf"
+    link_target_before="$(stat -c '%U:%G %a' "${WORK_DIR}/root-only") $(getfacl -cp "${WORK_DIR}/root-only") $(sha256sum < "${WORK_DIR}/root-only")"
+fi
+
 mount --bind "${CONF_MOUNT}" /etc/procServ.d
 mount --bind "${SUDOERS_MOUNT}" /etc/sudoers.d
 mount --bind "${SYSTEMD_MOUNT}" /etc/systemd/system
@@ -175,3 +192,24 @@ env -i \
     IOC_RUNNER_BACKUP_DIR="${BACKUP_DIR}" \
     IOC_RUNNER_SYSTEM_LOG_DIR="${LOG_DIR}" \
     /bin/bash -p "${SETUP_SCRIPT}" --full
+
+if [[ "${FIXTURE_MODE}" == "conf-files" ]]; then
+    link_target_after="$(stat -c '%U:%G %a' "${WORK_DIR}/root-only") $(getfacl -cp "${WORK_DIR}/root-only") $(sha256sum < "${WORK_DIR}/root-only")"
+    link_target_state=changed
+    if [[ "${link_target_before}" == "${link_target_after}" && -L /etc/procServ.d/link.conf ]]; then
+        link_target_state=unchanged
+    fi
+    access=""
+    for name in 0600 0644 0660 own; do
+        can_read=-
+        can_write=-
+        if runuser -u ioc-srv -- cat "/etc/procServ.d/${name}.conf" >/dev/null 2>&1; then can_read=r; fi
+        if runuser -u ioc-srv -- bash -c 'printf "\n" >> "$1"' _ "/etc/procServ.d/${name}.conf" 2>/dev/null; then can_write=w; fi
+        access+=" ${name}=${can_read}${can_write}"
+    done
+    {
+        printf 'link-target %s\n' "${link_target_state}"
+        printf 'access%s\n' "${access}"
+        printf 'owned-by-service-account %s\n' "$(find -P /etc/procServ.d -mindepth 1 -type f -user ioc-srv | wc -l)"
+    } > "${WORK_DIR}/conf-files.txt"
+fi

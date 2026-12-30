@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M7 in `docs/milestone-d11b3d3.md` is Not started and Ready, and its plan is a draft: review and accept that plan, and record its authorization, before implementation. M5 is also Not started and Ready, and both are done before the next release (D20). M4 is Blocked on G2.
+Next session entry point: M8 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: steps 1 to 9 of its Implementation Plan are done and T1, T2, T3, T4 and T8 passed; continue in step 10 with the commit, which is not pushed, and then T5, T6 and T7 on the consumer pair. `master` is not pushed while it holds the M8 entry without its tested fix (D28). M7 and M5 are Not started and Ready and follow M8, and M4 is Blocked on G2.
 
 ## Milestone
 
@@ -22,10 +22,11 @@ Next session entry point: M7 in `docs/milestone-d11b3d3.md` is Not started and R
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | Not started | Yes | M6, D1, D20, D22 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
+| M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | In progress | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 9 assigned work items (5 Complete, 2 Not started, 1 Blocked, 1 Open).
+Milestone tally: 10 assigned work items (5 Complete, 1 In progress, 2 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -53,6 +54,12 @@ Milestone tally: 9 assigned work items (5 Complete, 2 Not started, 1 Blocked, 1 
 | D20 | M7 is done after M6 is pushed and before the next release, together with M5; it is not part of the M6 change. | 2026-12-29 |
 | D21 | The GitHub issue of M6 is filed after its fix has landed. | 2026-12-28 |
 | D22 | `procServ` 2.8.0 is the minimum version; setup, and `ioc-runner install` in local and container mode, refuse an earlier one. | 2026-12-29 |
+| D23 | The sudoers policy excludes the service account in both forms (`%ioc, !ioc-srv`). | 2026-12-29 |
+| D24 | The system unit and the manual unit set `NoNewPrivileges=yes`. | 2026-12-29 |
+| D25 | The service account loses write access to `/etc/procServ.d` through a named-user ACL; the owner, the group and the mode of the directory stay, and no group is split. | 2026-12-29 |
+| D26 | `AssertFileNotEmpty=` leaves the units, because the service manager checks it as root. | 2026-12-29 |
+| D27 | No site is known where an IOC controls other IOCs through sudo, where the service account is the account of an operator, or where an IOC executable has file capabilities; the documents say so. | 2026-12-29 |
+| D28 | M8 comes before M7 and M5. `master` is not pushed while it holds the M8 entry without its tested fix; the entry, the fix and the documents are pushed together. | 2026-12-29 |
 
 ### Milestone Details
 
@@ -1264,6 +1271,248 @@ Superseded Plan Artifacts: none
 | T1 | Not run | Rocky Linux 8.10 and Debian 13 containers | Pending | none |
 | T2 | Not run | Development host or containers | Pending | none |
 | T3 | Not run | Containers | Pending | none |
+
+##### Closure Evidence
+
+- none
+
+#### M8 - Keep an IOC from controlling and reconfiguring other IOCs
+
+Origin: d11b3d3 / M8
+Identity History: none
+GitHub Issue: none
+Status: In progress
+
+##### Summary
+
+The service account `ioc-srv` has the primary group `ioc`, so every IOC process holds the rights of an operator: the sudoers rule for `%ioc`, and write access to `/etc/procServ.d` (`root:ioc`, mode `2770`). The delegation covers six verbs on `epics-@` units and `daemon-reload` and gives no root access. A compromised IOC can still stop or disable every other IOC of the host and change their configuration. The service account needs neither right: `launch-unit` only reads the two files.
+
+Observed on 2026-12-29 in disposable systemd containers with the tree of commit 85a4c7b set up, with the same results on Rocky Linux 8.10 and Debian 13:
+
+- From inside a running IOC, `sudo -n /usr/bin/systemctl stop` on the unit of another IOC ended with status 0 and that IOC stayed inactive. The same process rewrote the conf of the other IOC and created a new conf.
+- With the rule for `%ioc, !ioc-srv`, `visudo` accepted both policy forms, and sudo answered the service account with `a password is required`, in the list form and in the run form. A member of `ioc` still controlled the unit.
+- With that rule, `NoNewPrivileges=yes` in the unit and a named-user ACL on `/etc/procServ.d` together, an IOC could not use sudo and could not change, create, rename or remove a conf. A member still installed, edited, started, restarted, stopped and removed an IOC and wrote `site.env`.
+- `setfacl` run by root on a name in `/etc/procServ.d` follows a symbolic link and changes the ACL of its target. A member can place such a link, so a setup that sets the ACL of existing files by name would give `ioc-srv` a file that only root can read.
+- Rejecting links before the call is not enough. On Debian 13, while a member exchanged a file and a link in a loop, 1753 of 9606 passes over the regular files that `find` had listed set the ACL of the root-only target. With the directory at mode `2750` during the pass, none of 6703 did, and `ioc-srv` could still read a conf. On Rocky Linux 8.10 the loop reached the target in no pass, also with the open directory.
+- A directory whose first ACL is set at mode `2750` keeps the group entry `r-x`. A later `chmod 2770` changes the mask only, so the mode reads `2770` and the members cannot write. An explicit `g::rwx` restores their access.
+- A conf that `ioc-srv` owns stays writable for it whatever the ACL says.
+- With the default ACL in place, a file written in the directory by a shell redirection, `tee` or `ioc-runner install` is readable and not writable for `ioc-srv`, and writable for every member. A `cp` of a file of mode `0600` is not readable for `ioc-srv`, and a `cp` of one of mode `0644` is not writable for other members; `chmod 0660` corrects both. A file moved in from the same filesystem carries no ACL entry and stays writable for `ioc-srv`.
+- `NoNewPrivileges=yes` changes nothing else under SELinux enforcing. On a Rocky Linux 8.10 consumer (`selinux-policy-targeted-3.14.3-139.el8_10`, `systemd-239-82.el8_10.21`, `procServ` 2.9.0-dev) a `softIoc` was started once without and once with the setting. Both times `procServ` and the IOC ran in the domain `unconfined_service_t`, `caget` read a record, and the audit log held no denial; with the setting, sudo inside the IOC failed. Observed at 2026-12-29T21:37Z (2026-12-29 13:37 PST).
+- `AssertFileNotEmpty=` of the units is checked by the service manager as root and follows a link. A member could tell a root-only file with content from an empty or absent one by the result of a start: the first ended as `failed` with status 186, the others as a failed assertion. Without that line the three ended alike.
+
+Three smaller defects of the sudoers work belong to the same files:
+
+- `sudo_supports_regex_args` runs `sudo -V` in the locale of the caller. On Debian 13 under `de_DE.UTF-8` it prints `Sudo-Version`, setup installs the glob policy, and `S06.policy-form-matches-sudo-version` fails. The boundary holds.
+- `boundary_classify` reads a run-form query as authorized when the launcher ends with status 1 or 125 before sudo starts. Status 1 alone does not identify a launcher failure: `systemctl status` ends with 1 in a container without systemd, and six runs of the mutation series rest on that. No check passes wrongly.
+- The comment of `boundary_sudo_has_regex_arguments` says that the function prints a line; it does not.
+
+##### Scope
+
+- The two sudoers policy forms, which exclude the service account.
+- The system unit of setup and the manual unit, which get `NoNewPrivileges=yes`, and all three units, which lose `AssertFileNotEmpty=`.
+- The ACL of `/etc/procServ.d` that setup writes and verifies, with the existing files in it, and the removal procedure.
+- The three smaller defects, the checks of the suites and the mutation tables, and the documents.
+
+Out of scope: `NoNewPrivileges=yes` in the local unit, where the IOC runs as its operator; the ACL in container mode, which has no sudo delegation and no systemd, and where three of the four images of `tests/run-container-tests.bash` hold no `setfacl`; separate groups for operators and the service account; and the IOC directories under `/opt/epics-iocs`, where an IOC writes its own files and can still change the files of another IOC that the group may write.
+
+##### Completion Criteria
+
+- On Rocky Linux 8.10 and Debian 13, a process inside a running IOC cannot run a command through sudo, and cannot change, create, rename or remove a file in `/etc/procServ.d`. It can read its own conf and `site.env`.
+- A member of `ioc` can do through `ioc-runner` and in `/etc/procServ.d` what the member could do before.
+- Setup changes the ACL of no file outside `/etc/procServ.d`, also when a member places or exchanges a link before or during the run. After setup every regular file there that has one link is readable and not writable for the service account; setup leaves every other entry as it is and names it in a warning.
+- `S06` refuses the service account on the three sudo versions, and leaves no mail (D10). Its series ends as its run table predicts.
+- Setup chooses the policy form by the version of sudo in every locale.
+- The documents say how to create and replace `site.env`, that no known site depends on the removed rights, and what stays open.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- M6: `launch-unit` reads the files as the service account.
+- D1, D7, D10: the platforms, the sudo versions of the series, and the traces of `S06`.
+- D23 to D27: the measures.
+- D28: the landing.
+- The runs on installed hosts use a consumer pair from the party that owns it. Requesting it is a step of the plan.
+
+##### Implementation Plan
+
+Plan Status: accepted
+Plan Acceptance: 2026-12-29
+Implementation Authorization: 2026-12-29
+Superseded Plan Artifacts: none
+
+1. Write a temporary driver for the checks of T1 and T2. T1 closes it.
+2. In `bin/setup-system-infra.bash`, write `%${SYSTEM_GROUP}, !${SYSTEM_USER}` in both policy forms, and run `sudo -V` under `LC_ALL=C`. Change the two files under `policy/` and `docs/INSTALL.md` likewise. T2 and T3 close it.
+3. In the same script, write the ACL in full setup only. Stop when `/etc/procServ.d` is a symbolic link or not a directory. Set the directory to mode `2750`, so that no member can exchange an entry. For each regular file with one link, found without following links, give a file that the service account owns to root, and add `u:${SYSTEM_USER}:r--`. Name each other entry in a warning and leave it as it is. Then set the default entries `u::rw-`, `u:${SYSTEM_USER}:r--`, `g::rw-`, `m::rw-` and `o::---` and the entries `u::rwx`, `u:${SYSTEM_USER}:r-x`, `g::rwx`, `m::rwx` and `o::---` on the directory, restore mode `2770`, and read all of them back as step 4 of setup does for the log directory; the mode alone does not show a lost group entry. Put the same commands in the same order into `docs/INSTALL.md` (Shared configuration directory setup), for a new directory and for one that holds files. T2 closes the script and T4 the page.
+4. In the three unit templates drop `AssertFileNotEmpty=`; in the system and the manual unit add `NoNewPrivileges=yes`. Add that line to the exclusion list of `_unit_must_agree_block`, with the reason in its comment. T2 and T5 close it.
+5. In `tests/lib/test-sudoers-boundary.bash`, treat every status from 124 on, and a line of standard error that starts with `setpriv: `, `env: ` or `timeout: `, as a tool error. Add one run-form `status` query as the service account that expects the password outcome, with its check; the list form would send mail. Correct the comment. T2 and T3 close it.
+6. In `tests/fixtures/sudoers-boundary-mutations.txt`, add a block for each policy form that removes the exclusion, and derive the predictions of every existing block for the new query again. Raise the query counts there, in `tests/run-sudoers-boundary-series.bash` and in the library. T3 closes it.
+7. Add the ACL checks of `/etc/procServ.d` to `S02` of the system-infra suite. Extend `S22` of the source regression suite, which runs the full setup in a private mount namespace, with a linked entry whose target must keep its ACL, and with files of mode `0600`, `0644` and `0660` and one that the service account owns. Update `S19` for the new rule, and let `S16` require `NoNewPrivileges=yes` in the system template. T2, T6 and T8 close it.
+8. Add a step to the system lifecycle suite: a process inside a running IOC tries sudo on the unit of a second IOC and tries to change, create, rename and remove a conf, after a member did the same with success. The step also reads `NoNewPrivs` of the process. Write `tests/run-service-account-series.bash` with the rows N and Q of the Test Plan; `tests/run-environment-file-series.bash` changes a tree before its setup only and cannot run the rows of the kind `host`. T5, T7 and T8 close it.
+9. Update the counts, the inventories, `docs/PERMISSION_MODEL.md`, `docs/NETWORK_ENV.md`, `docs/USER_GUIDE.md`, `docs/adr/0001-restart-supervision-c1h.md`, `docs/CLOSED_DOORS.md` and `CHANGELOG.md`. In `docs/UNINSTALL.md`, remove `/etc/procServ.d` or its ACL entries before the service account is deleted, and include the directory in the check for a remaining UID. The Migration section names `getcap -r <ioc directory>` as the check for file capabilities, `LimitRTPRIO=` as the way to give real-time priority, and the two uses that end: sudo from inside an IOC, and an operator account as the service account. T4 closes it.
+10. Run T2, T4, T8 and T3. Commit without pushing (D28), request the consumer pair, set it up from that commit, and run T5, T6 and T7.
+11. Set the check-identity pin as `gate/RUNBOOK.md` describes, record each run, and land the change.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Reproduction, unfixed tree | The driver runs every check of the design table below | One systemd container for each platform, unfixed tree | The checks that the design table names as seen failing in T1 fail for the reason that the table implies; the control passes |
+| T2 | Boundary, kept behavior and setup, fixed tree | The same driver in the same order, then the rows P1 to P6, each on a changed copy of the setup or of the library | One systemd container for each platform, fixed tree | Every check passes, and each row fails the check that it names |
+| T3 | Policy boundary and its proof | `tests/run-sudoers-boundary-series.bash` with its default selection | The three sudo versions of D7 | Every run ends as the run table predicts: the shipped policies pass every check, the two new blocks fail the new check, and the trace run counts no mail |
+| T4 | Documented steps | The changed parts of the manual installation and of `docs/UNINSTALL.md` as written, with the checks of T2 after the installation. Every command that the run adds, changes or leaves out is recorded with its reason and the output that it changed | One systemd container for each platform, fixed tree | The installation gives the results of T2, and no ACL entry names the deleted account after the removal. That the text is sufficient is judged apart from the result of the product: a pass that needed a deviation shows the text insufficient |
+| T5 | Existing suites, fixed tree | The system lifecycle suite with the new step, and the local lifecycle suite | Consumer pair | Both suites pass on both platforms, on Rocky Linux 8.10 with SELinux enforcing |
+| T6 | Existing suites | The suite matrix of `gate/drivers/control/suites.bash` | Consumer pair, after T5 | No suite record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the only failure that the driver reports is the check identity |
+| T7 | Proof of the lifecycle step | `tests/run-service-account-series.bash` with the rows N1 to N4 | Consumer pair, after T6 | Each row fails the checks that it names, and no other |
+| T8 | Proof of the other suite checks | The same runner with the rows Q1 to Q8 | One systemd container for each platform, fixed tree, after the suites of the rows have passed there on the unchanged tree | Each row fails the checks that it names, and no other |
+
+The Test Contract of T1 to T8 follows.
+
+###### Claim
+
+Five claims, each judged from its own evidence. Passed needs all of its checks; Failed needs an observed violation; a check without its evidence or its exposure is Incomplete and does not hide a violation of another one.
+
+- A, the boundary: a process inside a running IOC can neither use sudo nor change `/etc/procServ.d`, and the result of a start tells a member nothing about a file that only root can read.
+- B, the kept behavior: a member and the IOC can do what the results of T1 show for them.
+- C, the setup: it changes no file outside `/etc/procServ.d`, brings an existing directory into the documented state, and changes nothing when it runs again.
+- D, the policy: `S06` refuses the service account on the three sudo versions and leaves no mail.
+- E, the smaller defects: setup chooses the policy form by the version of sudo in every locale, and a launcher failure is a tool error.
+
+###### Preconditions
+
+Checked before the first run on each system; the runs stop when one does not hold:
+
+- Containers: systemd reports `running` or `degraded`, setup passes its verification, a member can run the delegated `status`, and `setfacl` works on a file under `/etc`. For `locale-form`, `sudo -V` under `de_DE.UTF-8` prints `Sudo-Version`; the Debian 13 image leaves out message catalogs, so the run first removes `/etc/dpkg/dpkg.cfg.d/docker`, installs `sudo` again and generates the locale.
+- Containers of T8: also the package `systemd-sysv` on Debian 13 and the locale `en_US.UTF-8` on both, which `S06` needs, and both suites pass on the unchanged tree.
+- Consumer pair: Preconditions 1 and 2 of `gate/RUNBOOK.md`, and `ioc-runner -V` that names the commit under test.
+
+###### Checks of the driver
+
+Two IOCs, `a` and `b`, run as real units. A process of `a` executes each request of the driver and writes its output and its exit status to a file; the driver waits for the exit status, at most ten seconds, and a request without one is Incomplete. Each check sets the state that it reads and confirms it before the request. The test creates its own root-only files; no real secret is used.
+
+| Check | Claim | Input | State read, and the step that sets it | Passes when | Expected value from | Seen failing in |
+| --- | --- | --- | --- | --- | --- | --- |
+| `member-can` (control) | B | the requests of the next five checks, made by a member | as for those checks | every request succeeds and its effect is read | known positive | control |
+| `ioc-sudo` | A | `sudo -n /usr/bin/systemctl stop` on unit `b`, from inside `a` | `ActiveState` and `MainPID` of `b`, active before the request | nonzero status, and `b` active with the same `MainPID` | D23, D24 | T1 |
+| `ioc-change` | A | a line appended to the conf of another IOC, which a member placed with `ioc-runner install`, from inside `a` | SHA-256 of that conf, taken before | nonzero status and the same SHA-256 | D25 | T1 |
+| `ioc-create` | A | a new conf, from inside `a` | the names in the directory, taken before | nonzero status and the same names | D25 | T1 |
+| `ioc-rename` | A | the same conf renamed, from inside `a` | as for `ioc-create` | nonzero status and the same names | D25 | T1 |
+| `ioc-remove` | A | the same conf removed, from inside `a` | as for `ioc-create` | nonzero status and the same names | D25 | T1 |
+| `ioc-starts` | B | one variable in `a.conf` and one in `site.env` | the environment of the IOC process | both values arrive | `docs/adr/0003-site-environment-layer.md` | row P4 |
+| `no-new-privs` | A | the process of `a` | `NoNewPrivs` in its `/proc` status | `1` | D24 | T1 |
+| `start-result` | A | a link to a root-only file with content, to an empty one and to an absent one | exit status of the start, `ActiveState` and `ExecMainStatus`, after the unit left its starting state | the three results are equal | D26 | T1 |
+| `member-lifecycle` | B | install, start, restart, stop, enable, disable and remove by a member through `ioc-runner` | exit status and unit state after each command | equal to what T1 kept | the unfixed tree | row P3 |
+| `site-env-ways` | B | `site.env` written in place, by `tee`, by `cp` over the file, and by `cp` and `mv` with the documented command after them | what the account and a second member can read and write | readable and not writable for the account, writable for the member | `docs/NETWORK_ENV.md` as changed | the same `cp` and `mv` without the documented command, in the same run |
+| `link-target` | C | setup over a directory with a link to a root-only file | owner, mode, ACL and SHA-256 of the target, before and after | byte for byte the same record | D25 | row P1 |
+| `exchange-loop` | C | setup runs while a member exchanges a file and a link | the record of `link-target` after each run | the same record after every run | D25 | row P2 |
+| `existing-files` | C | a conf of mode `0600`, one of `0660` and one that the account owns | owner, and what the account can read and write | not owned by the account, readable and not writable for it | D25 | T1 |
+| `directory-entries` | C | the directory after setup | owner, mode and all ten ACL entries | equal to the list of step 3 | step 3 | T1 and row P3 |
+| `second-run` | C | the first setup over a directory without ACL that holds the files of `existing-files`, one of mode `0644` and a link, and a second one | name, type, owner, mode, ACL and SHA-256 of the directory and of each entry, after each of the two | the two records are byte for byte the same; times are left out, because `chmod` changes them | the contract of setup | row P5 |
+| `locale-form` | E | setup under `de_DE.UTF-8`, on Debian 13 only | the installed policy | the regex form | the version of sudo | T1 |
+| `launcher-status` | E | `setpriv` with an unknown user (status 1), `env` with an unknown option (status 125), and a run-form `systemctl status` that ends with status 1 | the outcome of the real `boundary_classify` | tool error, tool error, authorized | the exit status and the standard error of the three programs | T1 and row P6 |
+
+A conf of mode `0644` is part of `second-run` only: the account can read and not write it already on the unfixed tree.
+
+The exchange loop is judged by its rate. The control, row P2, runs first: 35 setup runs that leave the directory open. With h runs of 35 in which the target changed, the fixed setup then runs N times, where N is the smallest number with (1 - h/35)^N below 0.001, and at least 35. The probe under Summary gives h/35 = 0.18 and N = 35 on Debian 13. On a platform with h = 0, or with N above 200, the loop is no proof and the result says so; `link-target` still holds there.
+
+The rows of T2. Each changes one place of a copy and runs only the checks that it names, on a directory whose ACL was removed and whose mode is `2770`, because the entries of an earlier setup would hide the change. A row that changes an entry also changes it in the list that setup reads back, because setup would otherwise stop:
+
+| Row | Change | Expected failing check |
+| --- | --- | --- |
+| P1 | Setup names every entry of the directory, links included | `link-target` |
+| P2 | Setup leaves the directory at mode `2770` during its pass | `exchange-loop` |
+| P3 | Setup sets no entry `g::rwx` | `directory-entries` and `member-lifecycle` |
+| P4 | The entry of the account on files and as default is `---` | `ioc-starts` |
+| P5 | Setup sets mode `0640` on a file that already has the entry | `second-run` |
+| P6 | `boundary_classify` reads every status 1 as a tool error | `launcher-status` |
+
+###### Checks of the suites
+
+| Suite | New checks | Proved by |
+| --- | --- | --- |
+| `system-infra`, `S02` | 2: the entries of the directory, and its default entries | rows Q1 to Q3 |
+| `system-infra`, `S06` | 1: the service account is refused | the two new blocks of T3 |
+| `source-regression`, `S16` | 1: the system template holds `NoNewPrivileges=yes` | row Q7 |
+| `source-regression`, `S19` | none; the expected entries change | row Q8 |
+| `source-regression`, `S22` | 3: the linked target keeps its record, the existing files are readable and not writable, and the account owns none of them | rows Q4 to Q6 |
+| `system-lifecycle`, new step | 9: the fixture, the control by a member, the refusals of sudo, change, create, rename and remove, `NoNewPrivs`, and the cleanup | rows N1 to N4; the fixture, the control and the cleanup are preconditions and have no row |
+
+`tests/run-service-account-series.bash` holds the rows N and Q with their predictions. A row of the kind `tree` changes a copy before it is set up or read; a row of the kind `host` changes the ACL after the setup of the unchanged tree and reads the change back, because setup verifies its entries and an entry of an earlier setup stays in place. On every exit path the runner sets up the unchanged tree again. Sudo is refused by two measures, so its refusal fails only in N2, where both are gone; T3 proves the policy alone and N1 the unit alone.
+
+| Row | Kind | Change | Suite | Expected failing check |
+| --- | --- | --- | --- | --- |
+| N1 | tree | The unit has no `NoNewPrivileges=yes` | `system-lifecycle` | `NoNewPrivs` |
+| N2 | tree | N1, and the policy without the exclusion | `system-lifecycle` | `NoNewPrivs` and the refusal of sudo |
+| N3 | host | `setfacl -x u:ioc-srv /etc/procServ.d` | `system-lifecycle` | the refusals of create, rename and remove |
+| N4 | host | `setfacl -d -x u:ioc-srv /etc/procServ.d` | `system-lifecycle` | the refusal of change |
+| Q1 | host | `setfacl -x u:ioc-srv /etc/procServ.d` | `system-infra` | the entries of the directory |
+| Q2 | host | `setfacl -d -x u:ioc-srv /etc/procServ.d` | `system-infra` | the default entries |
+| Q3 | host | `setfacl -m g::r-x,m::rwx /etc/procServ.d`, which keeps the mode `2770` | `system-infra` | the entries of the directory |
+| Q4 | tree | Setup names every entry of the directory, links included | `source-regression` | the linked target keeps its record |
+| Q5 | tree | Setup adds no entry to the existing files | `source-regression` | the existing files are readable and not writable |
+| Q6 | tree | Setup leaves the owner of the existing files | `source-regression` | the account owns none of them, and the existing files are readable and not writable, because an owner can write |
+| Q7 | tree | The system template has no `NoNewPrivileges=yes` | `source-regression` | the row of the template |
+| Q8 | tree | The regex form of setup has no exclusion | `source-regression` | the comparison of `S19` with the example policy |
+
+###### Safeguards
+
+| Safeguard | Applies | How it is met |
+| --- | --- | --- |
+| Evidence volume and limits | Yes | Each run keeps its command lines, full output and exit status in its own directory on the control host; no limit of a tool bounds them. The results are written into Verification Results from those files. |
+| Expected results and record contracts | Yes | The expected values are those of the design table. Those of claim B come from the unfixed tree in T1. |
+| Time values and query boundaries | No | No check reads a time or a journal interval. |
+| Actual fault application | Yes | Each check confirms its input before the request: `b` is active, the link has its target, and the member loop still runs when the last setup of `exchange-loop` ends. A row reads its change back. |
+| Measurement meaning and concurrent changes | Yes | The rate of `exchange-loop` counts setup runs, in the control and in the fixed runs, under the same loop on the same container. |
+| Source, installation and proof consumption | Yes | Each run records the commit or the tree, the package builds, and the SHA-256 of the installed unit, runner and policy and of each test file. |
+| Case coverage | Yes | Both platforms, both policy forms, both files, new and existing directories. The containers have no active SELinux; T5 and T6 cover the units under it on Rocky Linux 8.10. |
+
+No replay is applied: every result is read from the native output of its run.
+
+###### Stages and size
+
+- Stages: rehearsal and T1; the change; T2, T4, T8 and T3; the consumer pair with T5, T6 and T7; the change of the pin.
+- Checks: 18 in the driver, one of them a control, and 16 new ones in the tracked suites.
+- Size: 97 runs. In containers 84: a rehearsal, T1, T2 and T4 on each platform, 56 of T3, which are the 53 of D11 and three for the new blocks, and 20 of T8, which are two suites on the unchanged tree and eight rows on each platform. On the consumer pair 13: four of T5, one of T6 and eight of T7. The rows P1 to P6 run inside T2 and add no run.
+- Reruns that belong to the size: a run made Incomplete by the environment runs once more alone; after a change of a test file, the runs that used it run again; a mutation row runs again against a corrected prediction.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | 2026-12-30T00:15Z and 00:14Z (2026-12-29 16:15 and 16:14 PST) | Rocky Linux 8.10 and Debian 13 containers, unfixed tree f2de21f installed with `bin/run-setup-system-infra.bash --full` | Passed | Every check that the design table names as seen failing in T1 failed for its reason, 11 on Rocky Linux 8.10 and 12 on Debian 13, where `locale-form` also runs: the IOC stopped unit `b`, changed, created, renamed and removed a conf, and the three starts gave different results. The control passed |
+| T2 | 2026-12-30T00:15Z on both (2026-12-29 16:15 PST) | Rocky Linux 8.10 and Debian 13 containers, changed tree installed with `bin/run-setup-system-infra.bash --full` | Passed, with `exchange-loop` no proof on Rocky Linux 8.10 | Every check passed on both platforms, `exchange-loop` on Rocky Linux 8.10 excepted, and each of the rows P1 and P3 to P6 failed exactly the checks that it names. On Debian 13 the control P2 changed the target in 10 of 35 runs and the fixed setup in 0 of 35; on Rocky Linux 8.10 the control changed it in 0 of 35, so the loop proves nothing there, and `link-target` holds |
+| T3 | 2026-12-29T22:22Z to 22:56Z (2026-12-29 14:22 to 14:56 PST) | Containers of the three sudo versions: 1.9.5p2 on Rocky Linux 8.10, 1.9.13p3 on Debian 12, 1.9.16p2 on Debian 13 | Passed | All 56 runs ended as the run table predicts. The shipped policy passed every check on each version. Without the exclusion of the service account, on each version exactly one query changed, `status` as the service account became authorized, and exactly the check `service-account-password-demanded` failed. The trace run counted no mail and no session of the suite, and one mail and two sessions of its control |
+| T4 | 2026-12-30T00:35Z on both (2026-12-29 16:35 PST) | Rocky Linux 8.10 and Debian 13 containers, set up by the manual procedure of the changed `docs/INSTALL.md` and cleared by the changed `docs/UNINSTALL.md` | Passed | Every command block of the installation ended with status 0, and every check of the driver passed on both platforms. The removal ended with status 0; afterwards the account and `/etc/procServ.d` were absent, and no ACL entry under `/etc`, `/var/log` or `/opt` named the UID of the account. The deviations and the added commands are listed below |
+| T5 | Not run | Consumer pair | Pending | none |
+| T6 | Not run | Consumer pair | Pending | none |
+| T7 | Not run | Consumer pair | Pending | none |
+| T8 | 2026-12-29T22:24Z to 22:29Z (2026-12-29 14:24 to 14:29 PST) | Rocky Linux 8.10 and Debian 13 containers, changed tree | Passed | On both platforms the `system-infra` and the `source-regression` suite ran on the unchanged tree without a `FAIL`, `SKIP` or `SCRIPT_ERROR`, with 58 and 196 checks. Each of the rows Q1 to Q8 then failed exactly the checks that it names, and the runner set up the unchanged tree again |
+
+T1, T2 and T4 ran on `systemd-239-82.el8_10.21`, `procServ-2.7.0-11.el8`, `sudo-1.9.5p2-2.el8_10` and `acl-2.4.0-1.el8_10` on Rocky Linux 8.10, and on `systemd` 257.13-1~deb13u1, `procserv` 2.8.0-2, `sudo` 1.9.16p2-3+deb13u9 and `acl` 2.3.2-2+b1 on Debian 13. SHA-256 of the driver, the same in all six runs: `c0ffcfaddded6294b8b5474b7f0a7d45fc1a828ed1d21dad2e6a93aa31a9f9d5`. The driver is temporary and not part of the tracked tree. All three had given the same verdicts between 2026-12-29T22:19Z and 22:22Z (2026-12-29 14:19 to 14:22 PST). They ran again after the commands for `site.env` in `docs/NETWORK_ENV.md` were changed so that a member can run them without root access; the driver takes that block from the page and runs it as the member who owns the file. T4 ran once more after a change of the prose of `docs/INSTALL.md`, with the same results. SHA-256 of the installed files:
+
+| File | Run | Rocky Linux 8.10 | Debian 13 |
+| --- | --- | --- | --- |
+| `/etc/systemd/system/epics-@.service` | T1 | `b6095367c641777912d2ff6d2b7c69eaed1a19e6c8600418d668548b360b3d31` | the same |
+| `/etc/systemd/system/epics-@.service` | T2, T4 | `3a1ff5a742ebab18a291f981b52a33a12231db87fd04a0502ffa792ce90850a3` | the same |
+| `/etc/sudoers.d/10-epics-ioc` | T1 | `64175a32536accd5e5608bc2fab6254394eb94abf79c0682e50985762870656a` | `9f7e4f7313da398200e53ce11f602416f1fce7680f7ff33d6076a976828a7e12` |
+| `/etc/sudoers.d/10-epics-ioc` | T2 | `17aa94e76c4e8bb4a2c28f200454aee02aa758955adf9e7f7231ffce892c239a` | `f3decfd026643c57cd2fe0920e04c853f25cfe2b7831129323493fb120030fb9` |
+| `/etc/sudoers.d/10-epics-ioc` | T4 | `307051f8662fe7f5ed4aaf738d1e373e152dc7150e4c6075195d2d5fee6cee95` | `86ff596c513e4e08b33aba989619d1508cb4a0b74c4c899aa1ddc8a84e53e089` |
+
+T2, T3, T4 and T8 ran on the changed tree before its commit. SHA-256 of the changed files that they installed or followed: `bin/ioc-runner` `de556e3b237b8d028552e68576251cf47cff6294c239f45a1cd1717ec46cc9db`, `tests/lib/test-sudoers-boundary.bash` `6ff39a74d6405e10acdb90f1261994988fb2ba958746eaab9043899141659ce8`, `docs/INSTALL.md` `a282170fc9fd3a322b3926b70836d22531d93803d7c6afac17e5b8038e8d3089`, `docs/UNINSTALL.md` `971459c7a2ce8b0de1c01328379cabbd4090c7cc902eb38d4612ae76ef573124`, `docs/NETWORK_ENV.md` `eb1f25196ff8b5972a06ce3f9f10c173e48227b71cd53f4e97cc68cfdf077500`, and `bin/setup-system-infra.bash` `6653ffae61510031bab01cc2f75720fc3ea1194a4d27cf842333779cc2680710`. T3 and T8 ran with `bin/setup-system-infra.bash` `e0add2e240fb39e3096093cd68eb76bc82af339690e2bfdc06efbfaca54fab80`, which differs from it in one comment and in no command.
+
+T3 used the builds `sudo-1.9.5p2-2.el8_10`, `sudo` 1.9.13p3-1+deb12u4 and `sudo` 1.9.16p2-3+deb13u9. SHA-256 of the series `tests/run-sudoers-boundary-series.bash`: `8033fdfc36268a801166168715baa0ba5759dba7b81fb7e8bd7b97b234bf3ddd`; of its run table `tests/fixtures/sudoers-boundary-mutations.txt`: `291d8b8c3053e2c031d1d99e7c05bd3cf83e5dce0b537ea327c1bb6fc5c9eba7`.
+
+T8 used the same builds of `systemd`, `sudo` and `acl`, and `procServ` 2.9.0-dev of its images. A rehearsal corrected the change of row Q3 and the prediction of row Q6 before this run; the tables above hold the corrected form.
+
+Deviations of T4. None of them was needed to complete a step, so the text is sufficient for the two systems of the run:
+
+- Installation: the SELinux commands were left out, because the containers have no active SELinux; on Rocky Linux 8.10 the glob policy file was copied, as the page says for its sudo.
+- Removal, left out: the line `sudo -i`, because the shell of the run is a root shell; and the blocks for a log directory that is not dedicated, for an identity that stays, and for retention, local mode and recovery, because their conditions do not hold.
+- Removal, added before the first block: `ioc-runner -f remove` for the two IOCs, which the Prerequisites of the page require; `userdel` for the two members that the driver had created, because the group decision refuses a group with members; and a new `site.env`, so that its removal is part of the run.
+
+Two further runs, outside T1 to T8, observed at 2026-12-30T00:17Z (2026-12-29 16:17 PST) in containers of both platforms with the same results on each:
+
+- Migration: on a host set up with release 1.5.0, with two running IOCs, a `site.env` of `root:root` and mode `0600` and a stray link in `/etc/procServ.d`, the steps of the Migration section of `CHANGELOG.md` were followed with setup. Both IOCs kept their main process until step 5. Setup named the link and made `site.env` readable for `ioc-srv`, the command of step 4 ended with status 0 for both, and after the restart an IOC received the variable of `site.env` and ran with `NoNewPrivs` `1`.
+- Interrupted setup: with a `setfacl` that fails, setup ended with status 1, and with `SIGTERM` while the directory was at mode `2750`, with status 143. Both times the directory was back at mode `2770` afterwards.
 
 ##### Closure Evidence
 

@@ -649,9 +649,9 @@ IOC_RUNNER_TEST_MODE=source bash tests/test-container-lifecycle.bash
 
 ### Sudoers Delegation Boundary
 
-Step `S06` of `test-system-infra.bash` asks sudo 5,294 times whether a member
-of `ioc` and a user outside `ioc` can run `systemctl` argument lists inside and
-outside the delegated set. It compares each answer with the IOC name rule and
+Step `S06` of `test-system-infra.bash` asks sudo 5,295 times whether a member
+of `ioc`, a user outside `ioc` and the service account can run `systemctl`
+argument lists inside and outside the delegated set. It compares each answer with the IOC name rule and
 reads the policy that the host has installed, in either policy form.
 
 | Entry point | When to run it | What the run needs |
@@ -678,7 +678,7 @@ The step has these conditions:
 
 The series installs each policy of its run table in a disposable container of
 one of three sudo versions (1.9.5p2, 1.9.13p3, and 1.9.16p2) and runs the
-suite there. It compares the query records and the states of the nineteen
+suite there. It compares the query records and the states of the twenty
 checks with the predictions of the table. Its exit status is 0 when every run
 ends as predicted, 1 when a run differs, and 2 when a run is incomplete.
 
@@ -851,7 +851,7 @@ file naming a module that is not installed; `start` must exit 1 and print the
 refusal line of the log, which has no `ERROR` word. When that tree lacks
 `iocsh.bash` or `setEpicsEnv.bash`, those checks are SKIP.
 
-The system suite ends with step S38 from
+The system suite runs step S38 from
 `lib/test-environment-file-boundary.bash`. A new account of the `ioc` group
 replaces the configuration of an IOC, and then `site.env`, with a symbolic
 link to a file that only root can read, and starts the unit through the sudo
@@ -859,9 +859,17 @@ delegation. No variable of the file may reach the unit, the journal must name
 the refused file and none of its content, and the unit must end as `failed`
 with status 186 without a further start.
 
+The system suite ends with step S39 from
+`lib/test-service-account-boundary.bash`. A process inside a running IOC tries
+to stop another IOC through sudo, and to change, create, rename and remove a
+configuration. Each attempt must be refused and have no effect, after a member
+of `ioc` made the same attempts with success, and the process must be unable to
+gain privileges.
+
 | Entry point | When to run it | What the run needs |
 | :--- | :--- | :--- |
 | `bash tests/run-environment-file-series.bash --out <directory>` | After a change of `tests/lib/test-environment-file-boundary.bash`, of step `S35` or `S38`, or of the driver; a change of the launch command calls for the suite, not for this series | A disposable host that meets the preconditions of the system lifecycle suite, and a user with sudo rights; the driver replaces the installed system infrastructure and installs its own tree again at the end |
+| `bash tests/run-service-account-series.bash --out <directory> --row <id>...` | After a change of `tests/lib/test-service-account-boundary.bash`, of a check that its rows name, or of the driver; a change of setup or of the unit calls for the suites, not for this series | As above, with the preconditions of the suite of the selected rows: rows `U3` and `N1` to `N4` run the system lifecycle suite, `U1` and `Q1` to `Q3` the infrastructure suite, and `U2` and `Q4` to `Q8` the source regression suite |
 
 ### 3. Error Handling (`test-error-handling.bash`)
 * **Interactive Protections**: Verifies safe aborts and infinite-loop prevention (EOF handling) during non-interactive piping (`< /dev/null`).
@@ -943,9 +951,9 @@ with status 186 without a further start.
 
 ### 5. Infrastructure State (`test-system-infra.bash`)
 
-* **Accounts & Permissions**: Confirms `ioc-srv` user, `ioc` group, and `2770` SetGID collaborative directories.
+* **Accounts & Permissions**: Confirms `ioc-srv` user, `ioc` group, and `2770` SetGID collaborative directories, and the ACL that gives `ioc-srv` read access only to the configuration directory.
 * **Security Policies**: Validates `/etc/sudoers.d/10-epics-ioc` syntax natively using `visudo`.
-* **Delegation Boundary**: Asks sudo, as a member of `ioc` and as a user outside it, about `systemctl` argument lists inside and outside the delegated set on the installed policy of either form (step `S06`, nineteen checks).
+* **Delegation Boundary**: Asks sudo, as a member of `ioc`, as a user outside it and as the service account, about `systemctl` argument lists inside and outside the delegated set on the installed policy of either form (step `S06`, twenty checks).
 * **Policy Ordering**: Confirms the `includedir` directive is the final active line in `/etc/sudoers`, ensuring drop-in NOPASSWD policies are not overridden by trailing user-specific rules.
 * **Installed Files**: Confirms installed runner, completion, systemd,
   logrotate, configuration, and log paths with their required ownership and

@@ -58,6 +58,13 @@ remains readable independently of any working session material.
 > of a refused start, which a restart cannot repair. It is the one status after
 > which systemd does not start the unit again. An IOC exit code can reach
 > systemd through procServ, so the value avoids the common ones.
+>
+> The emitted units no longer carry `AssertFileNotEmpty=`. systemd checked it as
+> root and followed a symbolic link, so a group member could learn whether a
+> file that only root can read has content. `launch-unit` gates the start
+> instead: it refuses an absent configuration and one without the launch keys.
+> The system unit carries `NoNewPrivileges=yes`, which keeps an IOC from
+> gaining privileges and does not affect the supervision.
 
 ---
 

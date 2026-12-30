@@ -21,12 +21,18 @@ Scope:
 
 Paths created or installed by `setup-system-infra.bash`, which sets the owner
 and mode of each one when it deploys it. A re-run restores the owner, mode,
-and default ACL of the log directory.
+and default ACL of the log directory, and the owner, mode and ACL of the
+configuration directory. For each regular file with one link in the
+configuration directory, setup adds the entry `user:ioc-srv:r--` and gives a
+file that `ioc-srv` owns to root. It leaves every other entry as it is, such as
+a symbolic link or a file with several hard links, and names it in a warning.
+Adding the entry also restores the group access of a file that was created under
+this ACL and then closed with `chmod 0600`: members can read and write it again.
 
 | Path | Owner:Group | Mode | Variable | Notes |
 | --- | --- | --- | --- | --- |
-| `/etc/procServ.d/` | `root:ioc` | `2770` (setgid) | `CONF_DIR` / `PERM_CONF_DIR` | per-IOC `.conf` files; group rw for engineers |
-| `/etc/sudoers.d/10-epics-ioc` | `root:root` | `0440` | `SUDOERS_FILE` / `PERM_SUDOERS` | sudo policy granting `%ioc` the privileged systemctl verbs |
+| `/etc/procServ.d/` | `root:ioc` | `2770` (setgid) | `CONF_DIR` / `PERM_CONF_DIR` | per-IOC `.conf` files and `site.env`; the ACL gives engineers rw and `ioc-srv` read access only |
+| `/etc/sudoers.d/10-epics-ioc` | `root:root` | `0440` | `SUDOERS_FILE` / `PERM_SUDOERS` | sudo policy granting `%ioc`, without `ioc-srv`, the privileged systemctl verbs |
 | `/etc/systemd/system/epics-@.service` | `root:root` | `0644` | `SYSTEMD_TEMPLATE` | system-mode unit template |
 | `/var/backups/epics-ioc-runner/` | `root:root` | `0700` | `BACKUP_DIR` / `PERM_BACKUP_DIR` | created at the first backup; holds `cp -a` copies of the sudoers file, unit template, logrotate policy, runner, and completion taken before setup replaces them |
 | `/usr/local/bin/ioc-runner` | `root:root` | `0755` | `RUNNER_SCRIPT_DEST` | runner script |
@@ -150,7 +156,37 @@ directory](#setup-managed-paths) in system mode; the user's home in local
 mode), not a per-file mode check. The user of the unit reads `site.env` and the
 conf at each start (`ioc-srv` in system mode), never root. A member can link
 either name to another file, but a file that `ioc-srv` cannot read refuses the
-start. Keep `site.env` readable for the `ioc` group. Do not store secrets in a `.conf`. In System and Local modes, every key is exported into the procServ process environment and inherited by the IOC process (see [IOC configuration metadata](FAQ.md#can-ioc-configuration-files-include-metadata)).
+start. Create and replace `site.env` as [NETWORK_ENV.md](NETWORK_ENV.md#create-and-replace-siteenv) describes, so that `ioc-srv` can read it. Do not store secrets in a `.conf`. In System and Local modes, every key is exported into the procServ process environment and inherited by the IOC process (see [IOC configuration metadata](FAQ.md#can-ioc-configuration-files-include-metadata)).
+
+### Boundary of the service account
+
+Every system IOC runs as `ioc-srv`, whose primary group is `ioc`. Three
+measures keep an IOC from the rights of the engineers in that group:
+
+- The sudoers policy excludes `ioc-srv`, in both forms. The service account
+  never uses sudo.
+- The system unit sets `NoNewPrivileges=yes`, so no process of an IOC gains
+  privileges through a setuid program or file capabilities.
+- `/etc/procServ.d` carries the ACL entry `user:ioc-srv:r-x`, and its files
+  carry `user:ioc-srv:r--`, except the ones that setup leaves as they are
+  ([Setup-managed paths](#setup-managed-paths)). A named entry decides before
+  the group entry, so the service account reads the files and cannot change,
+  create, rename or remove one. A new file inherits its entry from the default
+  ACL. A file that is moved in from the same filesystem brings its own ACL
+  instead.
+
+The mode of a directory or file with an ACL shows the mask in place of the
+group bits. Read the entries with `getfacl /etc/procServ.d`.
+
+The boundary ends at the IOC directories. An IOC writes its own files there,
+so the service account needs write access, and an IOC can change the files of
+another IOC that the group may write.
+
+In local mode the IOC runs as its operator, and in container mode there is no
+sudo delegation and no systemd. Neither carries these measures.
+
+Step `S39` of `tests/test-system-lifecycle.bash` makes the attempts from inside
+a running IOC.
 
 ### Delegation boundary of the two policy forms
 
@@ -230,7 +266,7 @@ has read-only access via the directory's `o+rx` bits and the file's
 | Principal | Role | Required access |
 | --- | --- | --- |
 | `root` | install | create directories; verify ownership and mode at install time |
-| `ioc-srv` | operate | write log records during procServ execution |
+| `ioc-srv` | operate | write log records during procServ execution; no sudo and no write access to the configuration directory |
 | engineer in `ioc` group | manage | read logs (status, crash detection); engineer-created files in the dir get group `ioc` write |
 | any user (other) | observe | read logs and list the directory at the file-mode layer |
 

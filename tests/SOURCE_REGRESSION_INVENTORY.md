@@ -177,6 +177,9 @@ S16 adds four REQUIRED direct-inspection identities accepted by the owner on 202
 | `source-regression.S16.templates.must-agree` | `REQUIRED` | `direct-inspection` | Normalized must-agree rows are byte-identical across the local and system templates. |
 | `source-regression.S16.restart-directives.present` | `REQUIRED` | `direct-inspection` | All required restart directives remain in the shared source contract. |
 | `source-regression.S16.runtime-directory-preserve.present` | `REQUIRED` | `direct-inspection` | Both templates retain `RuntimeDirectoryPreserve=restart`. |
+| `source-regression.S16.system-template.no-new-privileges` | `REQUIRED` | `direct-inspection` | The system template sets `NoNewPrivileges=yes`. The local template, whose IOC runs as its operator, does not, so the row is outside the shared rows. |
+
+The service account boundary adds `source-regression.S16.system-template.no-new-privileges`, a fifth REQUIRED direct-inspection identity in this group.
 
 ## Container Mode S16 Addition
 
@@ -288,7 +291,7 @@ S21 adds five REQUIRED direct-inspection identities accepted by the owner on 202
 
 ## M7 S22 Addition and M13 Extension
 
-S22 has one prerequisite and twenty-one real-path behavior identities. It
+S22 has one prerequisite and twenty-four real-path behavior identities. It
 invokes the complete shipped setup in a private mount namespace. The original
 file-target branches use directory impostors or valid directories. The M13
 branches present an active SELinux filesystem boundary and control only the
@@ -318,6 +321,9 @@ external `restorecon` and `matchpathcon` tools.
 | `source-regression.S22.reject-context.setup-exits-one` | `BEHAVIOR` | `real-path` | The shipped full setup exits 1 when final-context verification rejects a deployed policy. |
 | `source-regression.S22.reject-context.verification-failed` | `BEHAVIOR` | `real-path` | The setup reports the rejected final policy context. |
 | `source-regression.S22.reject-context.success-banner-absent` | `BEHAVIOR` | `real-path` | A rejected final context suppresses the setup success banner. |
+| `source-regression.S22.conf-files.link-target-unchanged` | `BEHAVIOR` | `real-path` | Setup over a configuration directory with a link leaves the owner, mode, ACL and content of the linked root-only file unchanged. |
+| `source-regression.S22.conf-files.readable-not-writable` | `BEHAVIOR` | `real-path` | After setup `ioc-srv` can read and not write existing files of mode `0600`, `0644` and `0660` and one that it owned. |
+| `source-regression.S22.conf-files.not-owned-by-service-account` | `BEHAVIOR` | `real-path` | After setup `ioc-srv` owns no file in the directory. |
 
 The expected source-regression check and STEP counts are owned by
 [`reporting-counts.csv`](reporting-counts.csv). The catalog comprises the moved

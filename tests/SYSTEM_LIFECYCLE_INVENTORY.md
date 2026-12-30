@@ -356,3 +356,22 @@ configuration or a `site.env` closes the step as SKIP. These 10 checks are:
 - `system-lifecycle.S38.site-link-refusal-final` | `BEHAVIOR` | `real-path` | The unit ends as `failed` with status 186 and is not restarted.
 - `system-lifecycle.S38.runner-start-prints-reason` | `BEHAVIOR` | `real-path` | `start` by a member exits 1 within 10 seconds and prints the refused file and line.
 - `system-lifecycle.S38.cleanup` | `BEHAVIOR` | `real-path` | The step leaves no configuration, link, account or active unit.
+
+## S39 - Boundary of the service account
+
+The shared `lib/test-service-account-boundary.bash` creates an account of the
+`ioc` group and starts two IOCs through the selected runner. The first runs an
+agent that executes the requests of the step, so each attempt is made as
+`ioc-srv` from inside a running IOC. The account makes the same attempts first.
+On a host that already has the account or a configuration of the step,
+`fixture-ready` closes as FAIL and the other checks as SKIP. These 9 checks are:
+
+- `system-lifecycle.S39.fixture-ready` | `PREREQUISITE` | `real-path` | The agent inside a running IOC answers as `ioc-srv`.
+- `system-lifecycle.S39.member-succeeds` | `BEHAVIOR` | `real-path` | A member stops the other IOC and changes, creates, renames and removes a configuration.
+- `system-lifecycle.S39.sudo-refused` | `BEHAVIOR` | `real-path` | The IOC cannot stop the other IOC through sudo, whose main process stays the same.
+- `system-lifecycle.S39.conf-change-refused` | `BEHAVIOR` | `real-path` | The IOC cannot change a configuration.
+- `system-lifecycle.S39.conf-create-refused` | `BEHAVIOR` | `real-path` | The IOC cannot create a configuration.
+- `system-lifecycle.S39.conf-rename-refused` | `BEHAVIOR` | `real-path` | The IOC cannot rename a configuration.
+- `system-lifecycle.S39.conf-remove-refused` | `BEHAVIOR` | `real-path` | The IOC cannot remove a configuration.
+- `system-lifecycle.S39.no-new-privileges` | `BEHAVIOR` | `real-path` | `NoNewPrivs` of the IOC process is `1`.
+- `system-lifecycle.S39.cleanup` | `BEHAVIOR` | `real-path` | The step leaves no configuration, account or active unit.

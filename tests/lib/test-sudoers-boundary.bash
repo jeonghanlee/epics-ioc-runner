@@ -20,7 +20,8 @@
 #
 # Population of one run: 88 chosen rows (233 queries), two byte sweeps of the
 # unit name (3,060 queries) and 2,000 generated argument lists for the
-# member, and one query for the user outside the group: 5,294 queries.
+# member, one query for the user outside the group and one for the service
+# account: 5,295 queries.
 #
 # The including suite provides SUITE_ID, SUDOERS_FILE, SYSTEM_GROUP,
 # SYSTEM_USER, KEEP_WORKSPACE, verify_state, report_record, _log,
@@ -81,11 +82,11 @@ declare -gra BOUNDARY_GEN_TOKENS=(
     ""
 )
 
-# The fifteen real-path checks: the key of the query group, the check key and
+# The sixteen real-path checks: the key of the query group, the check key and
 # the number of queries of the group.
 declare -gra BOUNDARY_GROUPS=(
     c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10
-    sweep-inner sweep-first generated outsider
+    sweep-inner sweep-first generated outsider account
 )
 declare -grA BOUNDARY_CHECK_KEY=(
     [c00]="inside-set-authorized"
@@ -103,11 +104,13 @@ declare -grA BOUNDARY_CHECK_KEY=(
     [sweep-first]="first-bytes-equal-first-character-list"
     [generated]="generated-lists-agree"
     [outsider]="outsider-password-demanded"
+    [account]="service-account-password-demanded"
 )
 declare -grA BOUNDARY_GROUP_QUERIES=(
     [c00]=15 [c01]=18 [c02]=12 [c03]=12 [c04]=42 [c05]=90 [c06]=23 [c07]=5
     [c08]=6 [c09]=9 [c10]=1
     [sweep-inner]=1530 [sweep-first]=1530 [generated]=2000 [outsider]=1
+    [account]=1
 )
 
 declare -g BOUNDARY_WORKSPACE=""
@@ -220,7 +223,9 @@ function boundary_classify {
         return 0
     fi
 
-    if (( BOUNDARY_LAST_RC == 124 || BOUNDARY_LAST_RC >= 126 )); then
+    # timeout and env end with 124 to 127 on their own account. A launcher can
+    # also end with 1, as systemctl does, and is told apart by its message.
+    if (( BOUNDARY_LAST_RC >= 124 )); then
         return 0
     fi
     while IFS= read -r line || [[ -n "${line}" ]]; do
@@ -231,7 +236,7 @@ function boundary_classify {
                 denied=1 ;;
             "${BOUNDARY_MSG_KEEP_ENV}"|"${BOUNDARY_MSG_SET_ENV_PREFIX}"*)
                 denied=1 ;;
-            "sudo: "*|"Sorry, "*|"usage: "*)
+            "sudo: "*|"Sorry, "*|"usage: "*|"setpriv: "*|"env: "*|"timeout: "*)
                 other=1 ;;
         esac
     done <<< "${err}"
@@ -688,8 +693,24 @@ function boundary_outsider_query {
     boundary_judge_query outsider "${query_id}" "${BOUNDARY_PASSWORD}"
 }
 
-# Succeeds when the installed sudo reports version 1.9.10 or later. Prints the
-# first line of sudo -V; returns 2 when it names no version.
+# The one query of the service account, which belongs to the group and which
+# the policy excludes. sudo answers it as a user without a sudoers entry. It is
+# a run-form call too: a list query of such a user can make sudo send mail.
+function boundary_account_query {
+    local query_id="S.status"
+    local account_gid=""
+
+    account_gid=$(id -g "${SYSTEM_USER}" 2>/dev/null) || account_gid=""
+    BOUNDARY_Q_OPTS=()
+    BOUNDARY_Q_PROG="${BOUNDARY_SYSTEMCTL_BIN}"
+    BOUNDARY_Q_ARGS=(status "epics-@goodname.service")
+    boundary_ask "${query_id}" account "${SYSTEM_USER}" "${account_gid}" \
+        run C "${BOUNDARY_PASSWORD}"
+    boundary_judge_query account "${query_id}" "${BOUNDARY_PASSWORD}"
+}
+
+# Succeeds when the given first line of sudo -V names version 1.9.10 or later.
+# Returns 2 when the line names no version.
 function boundary_sudo_has_regex_arguments {
     local first_line="$1"
     local major=0
@@ -903,7 +924,7 @@ function boundary_close_group {
     return 0
 }
 
-# Closes the fifteen real-path checks with one state and reason. Class 10 is
+# Closes the sixteen real-path checks with one state and reason. Class 10 is
 # left to the caller when only it is closed apart.
 function boundary_close_all {
     local state="$1"
@@ -939,7 +960,7 @@ function boundary_write_environment {
     printf '%q\n' "${BOUNDARY_GEN_TOKENS[@]}" > "${BOUNDARY_WORKSPACE}/generated-pool.txt"
 }
 
-# Step S06: the nineteen checks of the delegation boundary.
+# Step S06: the twenty checks of the delegation boundary.
 function test_sudoers_boundary {
     local step="$1"
     local prefix="${SUITE_ID}.${BOUNDARY_STEP}"
@@ -1061,12 +1082,13 @@ function test_sudoers_boundary {
     printf '%s  %s\n' "${policy_sha}" "${SUDOERS_FILE}" > "${BOUNDARY_WORKSPACE}/policy.sha256"
     boundary_write_environment "${sudo_first}" "${sudoers_locale}" "${charmap}" "${policy_sha}"
 
-    _log "INFO" "Asking sudo $((5293 + with_utf8)) times as ${BOUNDARY_MEMBER_NAME} and ${BOUNDARY_OUTSIDER_NAME}."
+    _log "INFO" "Asking sudo $((5294 + with_utf8)) times as ${BOUNDARY_MEMBER_NAME}, ${BOUNDARY_OUTSIDER_NAME} and ${SYSTEM_USER}."
     boundary_chosen_rows "${with_utf8}"
     boundary_sweep inner "${BOUNDARY_NAME_CHARS}"
     boundary_sweep first "${BOUNDARY_FIRST_CHARS}"
     boundary_generated
     boundary_outsider_query
+    boundary_account_query
 
     policy_sha_after=$(sha256sum < "${SUDOERS_FILE}")
     policy_sha_after="${policy_sha_after%% *}"

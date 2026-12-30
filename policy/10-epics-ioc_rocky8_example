@@ -13,11 +13,12 @@
 # the name alphabet before '.service', the second a name longer than 64
 # characters. The lists are written one character at a time, because sudo
 # reads a range such as A-Z by locale. Root is the only run-as user, and
-# the group list !ALL makes sudo refuse the -g option.
+# the group list !ALL makes sudo refuse the -g option. The service account
+# ioc-srv belongs to the group and is excluded, so an IOC holds no delegation.
 # See docs/PERMISSION_MODEL.md.
 
 # Delegate the management of the EPICS template services and nothing else.
-%ioc ALL=(root:!ALL) NOPASSWD: /usr/bin/systemctl start epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
+%ioc, !ioc-srv ALL=(root:!ALL) NOPASSWD: /usr/bin/systemctl start epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
                                /usr/bin/systemctl stop epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
                                /usr/bin/systemctl restart epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \
                                /usr/bin/systemctl status epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_]*.service, \

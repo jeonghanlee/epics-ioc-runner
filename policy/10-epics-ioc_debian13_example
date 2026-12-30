@@ -11,11 +11,12 @@
 # first-character list, then up to 63 characters of the name alphabet. The
 # lists are written one character at a time, because sudo reads a range
 # such as A-Z by locale. Root is the only run-as user, and the group list
-# !ALL makes sudo refuse the -g option.
+# !ALL makes sudo refuse the -g option. The service account ioc-srv belongs
+# to the group and is excluded, so an IOC holds no delegation.
 # See docs/PERMISSION_MODEL.md.
 
 # Delegate the management of the EPICS template services and nothing else.
-%ioc ALL=(root:!ALL) NOPASSWD: /usr/bin/systemctl ^start epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
+%ioc, !ioc-srv ALL=(root:!ALL) NOPASSWD: /usr/bin/systemctl ^start epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
                                /usr/bin/systemctl ^stop epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
                                /usr/bin/systemctl ^restart epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \
                                /usr/bin/systemctl ^status epics-@[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}\.service$, \

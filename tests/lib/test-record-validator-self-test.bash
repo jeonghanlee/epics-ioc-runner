@@ -260,7 +260,7 @@ expect_reject missing-step "${SELF_TEST_WORKSPACE}/missing-step.records" 0 "reco
 sed '0,/ pass=7 /s// pass=6 /' "${baseline}" > "${SELF_TEST_WORKSPACE}/step-vector.records"
 expect_reject step-vector "${SELF_TEST_WORKSPACE}/step-vector.records" 0 "STEP vector mismatch"
 
-sed 's/ total=55 pass=55 / total=54 pass=55 /' "${baseline}" \
+sed 's/ total=58 pass=58 / total=57 pass=58 /' "${baseline}" \
     > "${SELF_TEST_WORKSPACE}/suite-vector.records"
 expect_reject suite-vector "${SELF_TEST_WORKSPACE}/suite-vector.records" 0 "SUITE vector does not reconcile"
 
@@ -269,7 +269,7 @@ expect_reject pass-reason "${SELF_TEST_WORKSPACE}/pass-reason.records" 0 "PASS r
 
 sed -e '1s/state=PASS reason_b64=-$/state=FAIL reason_b64=YQo/' \
     -e '0,/ step=P00 pass=7 fail=0 /s// step=P00 pass=6 fail=1 /' \
-    -e '/^SUITE /s/ total=55 pass=55 fail=0 / total=55 pass=54 fail=1 /' \
+    -e '/^SUITE /s/ total=58 pass=58 fail=0 / total=58 pass=57 fail=1 /' \
     -e '/^SUITE /s/ state=PASS$/ state=FAIL/' "${baseline}" \
     > "${SELF_TEST_WORKSPACE}/trailing-newline-reason.records"
 expect_reject trailing-newline-reason \

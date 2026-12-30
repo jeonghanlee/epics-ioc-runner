@@ -13,14 +13,34 @@
   unit and then executes procServ. A file that cannot be read or parsed refuses
   the start: the unit ends as `failed` with status 186 and is not restarted,
   and `ioc-runner start` prints the file and the reason. (#172)
+- Every IOC held the rights of an operator, because the service account
+  `ioc-srv` belongs to the `ioc` group: a compromised IOC could stop or disable
+  the other IOCs of the host and change their configuration. The sudoers policy
+  excludes the service account, the system and manual units set
+  `NoNewPrivileges=yes`, and an ACL gives the account read access only to
+  `/etc/procServ.d`. An IOC can still change the files of another IOC under
+  `/opt/epics-iocs` that the group may write.
+- The units no longer use `AssertFileNotEmpty=`. systemd checks it as root and
+  follows a symbolic link, so a member could learn whether a file that only
+  root can read has content.
+
+### Fixed
+
+- Setup chooses the form of the sudoers policy by the version of sudo in every
+  locale. Under a locale whose sudo text is translated, it installed the form
+  for older versions.
 
 ### Migration
 
 System mode, in this order. A running IOC keeps running until step 5.
 
-1. Make an existing `site.env` readable for `ioc-srv`, for example with the
-   group `ioc` and mode `0640`. A `site.env` that only root can read was loaded
-   before and now refuses every start.
+1. Look for three uses that end. An IOC, or a script that it runs, can no longer
+   use `sudo`, for example to restart another IOC. An operator whose account is
+   also the service account (`IOC_RUNNER_SYSTEM_USER`) loses the delegation and
+   the write access to `/etc/procServ.d`. File capabilities of an IOC executable
+   have no effect: `getcap -r <ioc directory>` lists them. Give real-time
+   priority with `LimitRTPRIO=` in a drop-in of the unit instead. No site with
+   one of these uses was known at this release.
 2. Change each drop-in of the unit that uses a variable of `site.env` or
    `<ioc>.conf`. A drop-in that replaces `ExecStart=` must start `launch-unit`,
    as the [manual unit](docs/INSTALL.md#systemd-template-unit-deployment) shows.
@@ -31,7 +51,12 @@ System mode, in this order. A running IOC keeps running until step 5.
    [runner](docs/INSTALL.md#cli-wrapper-and-bash-completion-deployment) and then
    the new [unit](docs/INSTALL.md#systemd-template-unit-deployment). An update
    of the runner alone keeps the earlier unit, which still loads both files as
-   root.
+   root. Setup gives `ioc-srv` read access to the files that `/etc/procServ.d`
+   already holds, `site.env` included. It names each entry that it leaves as it
+   is, such as a symbolic link. By hand, repeat the block of the
+   [configuration directory](docs/INSTALL.md#shared-configuration-directory-setup)
+   and install the [sudoers policy](docs/INSTALL.md#restricted-sudoers-configuration)
+   as well.
 4. Check each IOC with
    `sudo -u ioc-srv /usr/local/bin/ioc-runner launch-unit /etc/procServ.d <ioc> /usr/bin/true`.
    The command starts no IOC. It prints nothing when the configuration is
@@ -39,7 +64,8 @@ System mode, in this order. A running IOC keeps running until step 5.
    The start refuses a line outside the documented grammar and a character that
    `install` refuses in `IOC_CHDIR`, `IOC_PORT`, `IOC_CMD` or `IOC_ARGS`;
    systemd ignored or accepted some of them.
-5. Restart each IOC.
+5. Restart each IOC. From then on, create and replace `site.env` as
+   [described](docs/NETWORK_ENV.md#create-and-replace-siteenv).
 
 Local mode: change your drop-ins as in step 2. Then stop each IOC, run
 `ioc-runner --local --force install <ioc directory or conf>`, and start it. A

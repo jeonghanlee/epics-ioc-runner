@@ -217,6 +217,22 @@ printf "Preserved log state: %s\n" "${IOC_PRESERVED_LOG_STATE}"
 
 ## Remove infrastructure in order
 
+### Shared configuration directory
+
+Delete the shared `site.env`, keeping a copy first when the site still needs
+its settings. The directory removal then refuses to continue when IOC
+configuration remains. Do this before the service account is deleted: the ACL of
+the directory and of its files names the UID of that account, and an entry that
+stays would apply to a later account with the same UID. The block passes when an
+earlier, interrupted session already removed the directory.
+
+```bash
+rm -f /etc/procServ.d/site.env
+if [[ -e /etc/procServ.d ]]; then
+    rmdir /etc/procServ.d
+fi
+```
+
 ### Installation-dedicated log directory only
 
 Skip this section when the log directory is existing, shared, or of unknown
@@ -262,6 +278,10 @@ check prevents deletion while the account still owns a running process.
 ```bash
 if pgrep -u "${IOC_SYSTEM_UID}" >/dev/null; then
     printf "ERROR: service account still owns a running process: %s\n" "${IOC_SYSTEM_USER}" >&2
+    exit 1
+fi
+if [[ -e /etc/procServ.d ]]; then
+    printf "%s\n" "ERROR: /etc/procServ.d remains, and its ACL names the service account" >&2
     exit 1
 fi
 userdel -- "${IOC_SYSTEM_USER}"
@@ -320,17 +340,6 @@ if [[ "$(readlink /usr/bin/ioc-runner 2>/dev/null)" == "/usr/local/bin/ioc-runne
 ```bash
 rm -f /etc/sudoers.d/10-epics-ioc
 rm -f /etc/logrotate.d/procserv
-```
-
-### Shared configuration directory
-
-Delete the shared `site.env`, keeping a copy first when the site still needs
-its settings. The directory removal then refuses to continue when IOC
-configuration remains.
-
-```bash
-rm -f /etc/procServ.d/site.env
-rmdir /etc/procServ.d
 ```
 
 ## Verification
