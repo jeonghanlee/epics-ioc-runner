@@ -770,6 +770,12 @@ function _handle_exit {
             print_divider
         elif "${REPORT_RM_BIN:-/bin/rm}" -rf -- "${WORKSPACE}"; then
             _log "INFO" "Test workspace removed."
+            # The user template that the suite installed names paths of the workspace.
+            if ! "${REPORT_RM_BIN:-/bin/rm}" -f -- "${SYSTEMD_USER_DIR}/epics-@.service"; then
+                final_status=1
+                _log "ERROR" "Failed to remove the local systemd template."
+            fi
+            systemctl --user daemon-reload >/dev/null 2>&1 || true
         else
             final_status=1
             print_divider
