@@ -185,12 +185,14 @@ if [[ "${FIXTURE_MODE}" == "selinux-reject-context" ]]; then
 fi
 
 # Every form of setup must refuse an old procServ. The container form asks for
-# the s6 tools first, which a host of this suite need not have.
+# the s6 tools first, which a host of this suite need not have, and setup fixes
+# its own PATH, so the stand-ins are mounted on the first directory of it.
 if [[ "${FIXTURE_MODE}" == "old-procserv" ]]; then
     for required_tool in s6-svscan s6-supervise s6-svc s6-svstat s6-svscanctl s6-setuidgid; do
         printf '#!/bin/sh\nexit 0\n' > "${FAKE_DIR}/${required_tool}"
         chmod 0755 "${FAKE_DIR}/${required_tool}"
     done
+    mount --bind "${FAKE_DIR}" /usr/local/sbin
 fi
 
 function run_setup {
