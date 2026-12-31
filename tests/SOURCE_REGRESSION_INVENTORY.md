@@ -166,6 +166,9 @@ S15 adds twelve REQUIRED direct-inspection identities accepted by the owner on 2
 | `source-regression.S15.setup-log-dir-override-declaration` | `REQUIRED` | `direct-inspection` | Setup declares the same log-directory override. |
 | `source-regression.S15.runner-log-dir-default` | `REQUIRED` | `direct-inspection` | Runner system log default is `/var/log/procserv`. |
 | `source-regression.S15.log-dir-defaults-agree` | `REQUIRED` | `direct-inspection` | Runner and setup log-directory defaults agree. |
+| `source-regression.S15.procserv-minimums-agree` | `REQUIRED` | `direct-inspection` | Runner and setup hold the same minimum procServ version. |
+
+The minimum procServ version adds `source-regression.S15.procserv-minimums-agree`, a thirteenth REQUIRED direct-inspection identity in this group.
 
 ## Accepted M8 S16 Addition
 
@@ -291,7 +294,7 @@ S21 adds five REQUIRED direct-inspection identities accepted by the owner on 202
 
 ## M7 S22 Addition and M13 Extension
 
-S22 has one prerequisite and twenty-four real-path behavior identities. It
+S22 has one prerequisite and twenty-six real-path behavior identities. It
 invokes the complete shipped setup in a private mount namespace. The original
 file-target branches use directory impostors or valid directories. The M13
 branches present an active SELinux filesystem boundary and control only the
@@ -324,6 +327,8 @@ external `restorecon` and `matchpathcon` tools.
 | `source-regression.S22.conf-files.link-target-unchanged` | `BEHAVIOR` | `real-path` | Setup over a configuration directory with a link leaves the owner, mode, ACL and content of the linked root-only file unchanged. |
 | `source-regression.S22.conf-files.readable-not-writable` | `BEHAVIOR` | `real-path` | After setup `ioc-srv` can read and not write existing files of mode `0600`, `0644` and `0660` and one that it owned. |
 | `source-regression.S22.conf-files.not-owned-by-service-account` | `BEHAVIOR` | `real-path` | After setup `ioc-srv` owns no file in the directory. |
+| `source-regression.S22.old-procserv.refused-with-both-versions` | `BEHAVIOR` | `real-path` | The shipped setup, in its full and container form and without an option, exits 1 for a procServ that names 2.7.0, and names that version and the minimum. |
+| `source-regression.S22.old-procserv.targets-unchanged` | `BEHAVIOR` | `real-path` | These three runs leave the sudoers and logrotate policies and write no unit, runner or completion. |
 
 The expected source-regression check and STEP counts are owned by
 [`reporting-counts.csv`](reporting-counts.csv). The catalog comprises the moved

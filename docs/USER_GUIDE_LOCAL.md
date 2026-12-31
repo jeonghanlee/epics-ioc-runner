@@ -8,7 +8,7 @@ system mode with `--local` added; they are described once, in
 
 ## Prerequisites
 
-- `procServ` and `con` are installed. In local mode the runner searches
+- `procServ` 2.8.0 or later and `con` are installed. In local mode the runner searches
   `~/.local/bin`, then `/usr/local/bin`, then `/usr/bin`, or uses the path in
   `IOC_RUNNER_PROCSERV_TOOL` or `IOC_RUNNER_CON_TOOL`. You can build them
   from [con](https://github.com/jeonghanlee/con) and

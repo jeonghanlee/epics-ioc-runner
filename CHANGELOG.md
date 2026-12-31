@@ -24,6 +24,20 @@
   follows a symbolic link, so a member could learn whether a file that only
   root can read has content. (#173)
 
+### Changed
+
+- procServ 2.8.0 is the minimum version. Setup in each of its forms, and `install`
+  in local and container mode, refuse an earlier one, and one whose version cannot be read,
+  before they change anything. (#176)
+- `install` refuses a configuration that a start cannot run, and names the
+  reason: a `site.env` that the user of the unit cannot read or that is no
+  regular file, an `IOC_CMD` that names a file of `IOC_CHDIR` without its path,
+  and one that only the `PATH` of the caller finds. (#176)
+- `install` also refuses when `site.env` is a link whose target the caller cannot
+  reach, and says so. Earlier it went on without checking the file. The IOC can
+  still start when the service account reaches the target: then run `install` as
+  root, or put a regular file in place of the link. (#176)
+
 ### Fixed
 
 - Setup chooses the form of the sudoers policy by the version of sudo in every
@@ -31,6 +45,12 @@
   for older versions. (#173)
 
 ### Migration
+
+In every mode, first check `procServ --version` and update a version before 2.8.0,
+while the IOCs still run. Setup refuses such a version. In local mode, where
+`make install.user` does not check it, `install` refuses it, after the IOC was
+stopped. The EPEL package for Rocky Linux 8 is 2.7.0;
+[procServ-env](https://github.com/jeonghanlee/procServ-env) builds a later one.
 
 System mode, in this order. A running IOC keeps running until step 5.
 

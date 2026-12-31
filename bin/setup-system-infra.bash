@@ -38,6 +38,9 @@ if [[ -n "${IOC_RUNNER_PROCSERV_PATH:-}" ]]; then
 else
     declare -g -a PROCSERV_SEARCH_PATHS=(/usr/local/bin/procServ /usr/bin/procServ)
 fi
+# Earliest procServ that the system unit may name. ioc-runner holds the same
+# value for the local unit and the container service.
+declare -g PROCSERV_MIN_VERSION="2.8.0"
 declare -g RUNNER_SCRIPT_SRC="${IOC_RUNNER_SCRIPT_SRC:-${SC_DIR}/ioc-runner}"
 declare -g RUNNER_SCRIPT_DEST="${IOC_RUNNER_SCRIPT_DEST:-/usr/local/bin/ioc-runner}"
 declare -g BASH_COMP_SRC="${IOC_RUNNER_BASH_COMP_SRC:-${SC_DIR}/ioc-runner-completion.bash}"
@@ -229,6 +232,58 @@ function sudo_supports_regex_args {
         return 0
     fi
     return 1
+}
+
+# Reports and returns 1 unless the given procServ names PROCSERV_MIN_VERSION or a
+# later version. A version that cannot be read is refused as well.
+function require_procserv_version {
+    local tool="$1"
+    local reported=""
+    local index=0
+    local -a found=() minimum=()
+    local pattern='^procServ Process Server ([0-9]+)\.([0-9]+)\.([0-9]+)'
+
+    if ! reported=$("${tool}" --version 2>/dev/null </dev/null) || [[ ! "${reported}" =~ ${pattern} ]]; then
+        _log "ERROR" "The version of procServ at ${tool} cannot be read; ${PROCSERV_MIN_VERSION} or later is required."
+        return 1
+    fi
+    found=("${BASH_REMATCH[@]:1:3}")
+    IFS=. read -r -a minimum <<< "${PROCSERV_MIN_VERSION}"
+    for index in 0 1 2; do
+        if (( 10#${found[index]} > 10#${minimum[index]} )); then
+            return 0
+        elif (( 10#${found[index]} < 10#${minimum[index]} )); then
+            _log "ERROR" "procServ ${found[0]}.${found[1]}.${found[2]} at ${tool} is too old; ${PROCSERV_MIN_VERSION} or later is required."
+            return 1
+        fi
+    done
+    return 0
+}
+
+# Resolves procServ and refuses a version before the minimum, before any STEP
+# mutates the host. The unit template of the full setup hardcodes the resolved
+# path, so a missing binary aborts there. The other forms write no path and go on
+# without one: a container image can receive procServ after this setup, and the
+# runner checks it again at install.
+function preflight_procserv {
+    local p_path=""
+
+    for p_path in "${PROCSERV_SEARCH_PATHS[@]}"; do
+        if [[ -x "${p_path}" ]]; then
+            RESOLVED_PROCSERV_BIN="${p_path}"
+            break
+        fi
+    done
+    if [[ -z "${RESOLVED_PROCSERV_BIN}" ]]; then
+        [[ ${FULL_SETUP_MODE} -eq 1 ]] || return 0
+        _log "ERROR" "procServ executable not found (searched: ${PROCSERV_SEARCH_PATHS[*]})."
+        _log "INFO"  "Install procServ or set IOC_RUNNER_PROCSERV_PATH, then re-run."
+        exit 1
+    fi
+    if ! require_procserv_version "${RESOLVED_PROCSERV_BIN}"; then
+        _log "INFO"  "Update procServ or set IOC_RUNNER_PROCSERV_PATH, then re-run."
+        exit 1
+    fi
 }
 
 # Reads the ACL back: the exit status of setfacl alone does not prove that the
@@ -512,6 +567,10 @@ print_divider
 _log "INFO" "Resolved service identity: user=${SYSTEM_USER}, group=${SYSTEM_GROUP} (overrides: IOC_RUNNER_SYSTEM_USER/GROUP)"
 print_divider
 
+if [[ ${FULL_SETUP_MODE} -ne 1 ]]; then
+    preflight_procserv
+fi
+
 if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
 
     # Preflight: required tools for the system-mode infrastructure.
@@ -519,8 +578,7 @@ if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
     # ACLs that enforce group=ioc:rw; the log rotation STEP relies on
     # logrotate. Fail early here rather than after STEP 1-5 have already
     # mutated accounts, sudoers, the log dir, and the unit template.
-    # Container mode skips those STEPs and their tools; the runner resolves
-    # procServ itself when it renders an s6 service.
+    # Container mode skips those STEPs and their tools.
     if [[ ${FULL_SETUP_MODE} -eq 1 ]]; then
     declare -A REQUIRED_PKG=([setfacl]="acl" [getfacl]="acl" [logrotate]="logrotate" [sudo]="sudo")
     for required_tool in setfacl getfacl logrotate sudo; do
@@ -549,21 +607,7 @@ if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
         fi
     fi
 
-    # Resolve procServ here too: STEP 5 hardcodes its absolute path into
-    # the unit template, so a missing binary must abort before STEP 1-4
-    # mutate accounts, sudoers, and the log directory.
-    declare p_path
-    for p_path in "${PROCSERV_SEARCH_PATHS[@]}"; do
-        if [[ -x "${p_path}" ]]; then
-            RESOLVED_PROCSERV_BIN="${p_path}"
-            break
-        fi
-    done
-    if [[ -z "${RESOLVED_PROCSERV_BIN}" ]]; then
-        _log "ERROR" "procServ executable not found (searched: ${PROCSERV_SEARCH_PATHS[*]})."
-        _log "INFO"  "Install procServ or set IOC_RUNNER_PROCSERV_PATH, then re-run."
-        exit 1
-    fi
+    preflight_procserv
     fi
 
     print_divider

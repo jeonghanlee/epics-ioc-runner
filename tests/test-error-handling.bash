@@ -319,6 +319,17 @@ declare -g -a ERROR_CATALOG_ROWS=(
     "S45|error-handling.S45.generate-unenterable-target-names-the-directory|BEHAVIOR|real-path"
     "S45|error-handling.S45.install-unenterable-target-exits-1|BEHAVIOR|real-path"
     "S45|error-handling.S45.install-unenterable-target-names-the-directory|BEHAVIOR|real-path"
+    "S46|error-handling.S46.bare-file-of-chdir-refused-with-its-path|BEHAVIOR|real-path"
+    "S46|error-handling.S46.runner-function-name-refused|BEHAVIOR|real-path"
+    "S46|error-handling.S46.command-outside-the-ioc-path-refused|BEHAVIOR|real-path"
+    "S46|error-handling.S46.old-procserv-exits-1|BEHAVIOR|real-path"
+    "S46|error-handling.S46.old-procserv-names-both-versions|BEHAVIOR|real-path"
+    "S46|error-handling.S46.unreadable-procserv-version-exits-1|BEHAVIOR|real-path"
+    "S46|error-handling.S46.unreadable-procserv-version-is-named|BEHAVIOR|real-path"
+    "S46|error-handling.S46.procserv-2-10-accepted|BEHAVIOR|real-path"
+    "S46|error-handling.S46.nonroot-permission-probes-applicable|APPLICABILITY|direct-inspection"
+    "S46|error-handling.S46.unreadable-site-env-exits-1|BEHAVIOR|real-path"
+    "S46|error-handling.S46.unreadable-site-env-is-named|BEHAVIOR|real-path"
 )
 declare -g -A ERROR_STEP_CHECK_IDS=()
 
@@ -386,7 +397,7 @@ function initialize_reporting {
     local index=0
     local -a step_ids=(P00)
 
-    for ((index = 1; index <= 45; index += 1)); do
+    for ((index = 1; index <= 46; index += 1)); do
         printf -v step_id 'S%02d' "${index}"
         step_ids+=("${step_id}")
     done
@@ -556,12 +567,12 @@ function _setup {
 
     # Create a mock procServ binary so the install path (deploy_local_template ->
     # resolve_procserv_tool) resolves it instead of searching the host. The
-    # install cases only bake this path into the unit template; they never exec
-    # it, so a plain exit-0 stub is sufficient. This makes the suite truly
-    # host-independent (#77). test_tool_resolution's home-bin search case unsets
+    # install cases bake this path into the unit template and ask it for its
+    # version only, so a stub that names the minimum is sufficient. This makes
+    # the suite truly host-independent (#77). test_tool_resolution's home-bin search case unsets
     # this override (env -u) to exercise the real search path.
     MOCK_PROCSERV_BIN="${TEST_TMPDIR}/procServ"
-    printf "#!/usr/bin/env bash\nexit 0\n" > "${MOCK_PROCSERV_BIN}"
+    write_procserv_stub "${MOCK_PROCSERV_BIN}" "procServ Process Server 2.8.0"
     chmod +x "${MOCK_PROCSERV_BIN}"
 
     export IOC_RUNNER_PROCSERV_TOOL="${MOCK_PROCSERV_BIN}"
@@ -1072,8 +1083,7 @@ IOC_PORT="unix:someone:somegroup:0660:/definitely/not/standard"
 CONF
 
     local out count
-    out=$(IOC_RUNNER_PROCSERV_TOOL=/bin/true \
-        bash "${RUNNER_SCRIPT}" --local install "${wdir}/warnioc.conf" -f 2>&1 >/dev/null || true)
+    out=$(bash "${RUNNER_SCRIPT}" --local install "${wdir}/warnioc.conf" -f 2>&1 >/dev/null || true)
     count=$(grep -c "Warning: IOC_PORT" <<< "${out}" || true)
     verify_exit_code "1" "${count}" "exactly one IOC_PORT replacement warning"
 }
@@ -1687,7 +1697,7 @@ IOC_NAME="lrg"
 IOC_USER="$(id -un)"
 IOC_GROUP="$(id -gn)"
 IOC_CHDIR="${w}/boot"
-IOC_CMD="st.cmd"
+IOC_CMD="./st.cmd"
 EOF
     chmod 0555 "${w}/roparent"
 
@@ -1768,8 +1778,7 @@ function test_tool_resolution {
 
     # --- Case 2: an executable IOC_RUNNER_PROCSERV_TOOL is honored. ---
     local stub="${TEST_TMPDIR}/stub_procserv"
-    printf "#!/usr/bin/env bash\nexit 0\n" > "${stub}"
-    chmod +x "${stub}"
+    write_procserv_stub "${stub}" "procServ Process Server 2.8.0"
     rm -f "${template}"
     local c2_ec=0
     IOC_RUNNER_PROCSERV_TOOL="${stub}" \
@@ -1785,8 +1794,7 @@ function test_tool_resolution {
     local fake_home="${TEST_TMPDIR}/toolres_home"
     local home_stub="${fake_home}/.local/bin/procServ"
     mkdir -p "${fake_home}/.local/bin"
-    printf "#!/usr/bin/env bash\nexit 0\n" > "${home_stub}"
-    chmod +x "${home_stub}"
+    write_procserv_stub "${home_stub}" "procServ Process Server 2.8.0"
     rm -f "${template}"
     local c3_ec=0
     env -u IOC_RUNNER_PROCSERV_TOOL HOME="${fake_home}" \
@@ -2023,7 +2031,7 @@ IOC_NAME="lrs"
 IOC_USER="$(id -un)"
 IOC_GROUP="$(id -gn)"
 IOC_CHDIR="${w}/boot"
-IOC_CMD="st.cmd"
+IOC_CMD="./st.cmd"
 EOF
 
     # Recording mock at the outermost tool boundary: append argv, accept.
@@ -2782,6 +2790,91 @@ function test_ioc_args_contract {
     verify_state "true" "${site_names}" "site.env IOC_ARGS rejection names site.env and IOC_ARGS"
 }
 
+# Writes a stand-in for procServ that answers --version with one line.
+function write_procserv_stub {
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s"\n' "$2" > "$1"
+    chmod +x "$1"
+}
+
+# Validates that install refuses what a start cannot run, names the reason and
+# writes no configuration (#176). procServ is the outer boundary of this suite,
+# so stand-ins give its version line.
+function test_install_names_start_failures {
+    local step="$1"
+    local base="${TEST_TMPDIR}/start_failures"
+    local boot="${base}/boot" conf_dir="${base}/conf" sysd_dir="${base}/sysd" tools="${base}/tools"
+    local conf="${base}/boot/sfioc.conf" target="${base}/conf/sfioc.conf"
+    local out="${base}/out" rc=0 names=""
+
+    print_divider
+    _log "INFO" "STEP ${step}: Install Names What Cannot Start (#176)"
+    print_sub_divider
+
+    mkdir -p "${boot}" "${conf_dir}" "${sysd_dir}" "${tools}"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "${boot}/st.cmd"
+    chmod +x "${boot}/st.cmd"
+    cp "${boot}/st.cmd" "${tools}/sf-caller-tool"
+    write_procserv_stub "${base}/old" "procServ Process Server 2.7.0"
+    write_procserv_stub "${base}/text" "another program"
+    write_procserv_stub "${base}/later" "procServ Process Server 2.10.0"
+
+    # Writes the configuration with one IOC_CMD and installs it.
+    # shellcheck disable=SC2329
+    function _sf_install {
+        local command="$1" tool="$2"
+        printf 'IOC_USER="%s"\nIOC_GROUP="%s"\nIOC_CHDIR="%s"\nIOC_PORT=""\nIOC_CMD="%s"\nPATH="/usr/bin:/bin"\n' \
+            "$(id -un)" "$(id -gn)" "${boot}" "${command}" > "${conf}"
+        rc=0
+        PATH="${tools}:${PATH}" IOC_RUNNER_PROCSERV_TOOL="${tool}" \
+            IOC_RUNNER_CONF_DIR="${conf_dir}" IOC_RUNNER_SYSTEMD_DIR="${sysd_dir}" \
+            bash "${RUNNER_SCRIPT}" --local -f install "${conf}" </dev/null >"${out}" 2>&1 || rc=$?
+    }
+    # Prints "true" when no configuration was written and the output holds each text.
+    # shellcheck disable=SC2329
+    function _sf_refused_with {
+        local text
+        [[ ! -e "${target}" ]] || { printf "written"; return 0; }
+        for text in "$@"; do
+            grep -qF -- "${text}" "${out}" || { printf "lacks %s" "${text}"; return 0; }
+        done
+        printf "true"
+    }
+
+    _sf_install "st.cmd" "${MOCK_PROCSERV_BIN}"
+    verify_state "1 true" "${rc} $(_sf_refused_with "./st.cmd")" "A file of IOC_CHDIR without its path is refused with the form that starts"
+    _sf_install "do_install" "${MOCK_PROCSERV_BIN}"
+    verify_state "1 true" "${rc} $(_sf_refused_with "not found: do_install")" "The name of a function of the runner is refused"
+    _sf_install "sf-caller-tool" "${MOCK_PROCSERV_BIN}"
+    verify_state "1 true" "${rc} $(_sf_refused_with "/usr/bin:/bin")" "A command that only the PATH of the caller finds is refused"
+
+    _sf_install "./st.cmd" "${base}/old"
+    verify_exit_code "1" "${rc}" "A procServ before the minimum version exits 1"
+    names="$(_sf_refused_with "2.7.0" "2.8.0")"
+    verify_state "true" "${names}" "The refusal names the version found and the minimum"
+    _sf_install "./st.cmd" "${base}/text"
+    verify_exit_code "1" "${rc}" "A procServ whose version cannot be read exits 1"
+    names="$(_sf_refused_with "cannot be read" "2.8.0")"
+    verify_state "true" "${names}" "The refusal says that the version cannot be read"
+    _sf_install "./st.cmd" "${base}/later"
+    verify_exit_code "0" "${rc}" "A later minor version with two digits is accepted"
+    rm -f -- "${target}"
+
+    if [[ ${EUID} -eq 0 ]]; then
+        _log "WARN" "Running as root: skipping the unreadable site.env cases (chmod cannot deny root)."
+        record_current_state NA "requires a non-root effective user"
+        close_current_remaining NA "requires a non-root effective user"
+        return 0
+    fi
+    record_current_state PASS
+    printf 'A=1\n' > "${conf_dir}/site.env"
+    chmod 0000 "${conf_dir}/site.env"
+    _sf_install "./st.cmd" "${MOCK_PROCSERV_BIN}"
+    chmod 0600 "${conf_dir}/site.env"
+    verify_exit_code "1" "${rc}" "An unreadable site.env exits 1"
+    names="$(_sf_refused_with "${conf_dir}/site.env cannot be read by $(id -un)")"
+    verify_state "true" "${names}" "The refusal names site.env and who cannot read it"
+}
+
 # Issue #170: generate and install enter the target directory to resolve its
 # absolute path. A target the caller can see but not enter (mode 0600) must
 # end the command with exit 1 and an error naming that directory, never a
@@ -2894,6 +2987,7 @@ function run_all_tests {
         "test_start_directory_barrier"
         "test_ioc_args_contract"
         "test_target_directory_barrier"
+        "test_install_names_start_failures"
     )
     local step=1
     local func

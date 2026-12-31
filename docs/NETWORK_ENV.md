@@ -52,7 +52,8 @@ These commands need no root access. Only when `root` owns the file, an
 administrator runs each of them with `sudo`.
 
 An IOC reads the file at its next start. When the service account cannot read
-it, every start is refused, and `ioc-runner start` names the file.
+it, every start is refused, and `ioc-runner start` names the file. `ioc-runner
+install` refuses as well while such a file is in place.
 
 ## Usage scenarios
 

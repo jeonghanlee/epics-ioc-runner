@@ -22,7 +22,7 @@ conditions that currently disappear from the counters:
 - one S40 required exact-function extraction check;
 - one applicability check in each of S27, S29, S30, S31, and S32.
 
-S41 through S45 extend the pipeline after this basis; their identities are
+S41 through S46 extend the pipeline after this basis; their identities are
 listed in the mapping table below and counted in `reporting-counts.csv`.
 
 The current expected check and STEP counts are owned by
@@ -60,6 +60,8 @@ are not separate catalog identities.
   checks; under effective UID 0 they are NA. Inside the branch,
   `error-handling.S45.target-barrier-blocks-the-target` governs the four
   behavior checks; if the target stays enterable they are SKIP.
+- `error-handling.S46.nonroot-permission-probes-applicable` governs the two
+  `site.env` checks of S46 only; under effective UID 0 they are NA.
 - An unexpected abort preserves closed states and closes every remaining open
   identity as SCRIPT_ERROR.
 
@@ -491,6 +493,17 @@ Owner accepted all S34 dispositions on 2026-08-07.
 | S45 | `error-handling.S45.generate-unenterable-target-names-the-directory` | `BEHAVIOR` | `real-path` | That `generate` prints an error naming the target directory. |
 | S45 | `error-handling.S45.install-unenterable-target-exits-1` | `BEHAVIOR` | `real-path` | `install <dir>` on the unenterable target exits 1. |
 | S45 | `error-handling.S45.install-unenterable-target-names-the-directory` | `BEHAVIOR` | `real-path` | That `install` prints an error naming the target directory. |
+| S46 | `error-handling.S46.bare-file-of-chdir-refused-with-its-path` | `BEHAVIOR` | `real-path` | `IOC_CMD=st.cmd` with the file in `IOC_CHDIR` is refused, writes no configuration, and the error gives the form `./st.cmd`. |
+| S46 | `error-handling.S46.runner-function-name-refused` | `BEHAVIOR` | `real-path` | The name of a function of the runner as `IOC_CMD` is refused as not found. |
+| S46 | `error-handling.S46.command-outside-the-ioc-path-refused` | `BEHAVIOR` | `real-path` | A command that the `PATH` of the caller finds, and the `PATH` of the configuration does not, is refused, and the error names the `PATH` that was searched. |
+| S46 | `error-handling.S46.old-procserv-exits-1` | `BEHAVIOR` | `real-path` | `install` with a procServ that names 2.7.0 exits 1. |
+| S46 | `error-handling.S46.old-procserv-names-both-versions` | `BEHAVIOR` | `real-path` | That error names 2.7.0 and the minimum 2.8.0, and no configuration is written. |
+| S46 | `error-handling.S46.unreadable-procserv-version-exits-1` | `BEHAVIOR` | `real-path` | `install` with a procServ that names no version exits 1. |
+| S46 | `error-handling.S46.unreadable-procserv-version-is-named` | `BEHAVIOR` | `real-path` | That error says that the version cannot be read, and no configuration is written. |
+| S46 | `error-handling.S46.procserv-2-10-accepted` | `BEHAVIOR` | `real-path` | `install` with a procServ that names 2.10.0 exits 0. |
+| S46 | `error-handling.S46.nonroot-permission-probes-applicable` | `APPLICABILITY` | `direct-inspection` | The effective user is not root, so mode `0000` can close `site.env`. |
+| S46 | `error-handling.S46.unreadable-site-env-exits-1` | `BEHAVIOR` | `real-path` | `install --local` with a `site.env` that the user cannot read exits 1. |
+| S46 | `error-handling.S46.unreadable-site-env-is-named` | `BEHAVIOR` | `real-path` | That error names the file and the user, and no configuration is written. |
 
 ## Completeness Cross-check
 

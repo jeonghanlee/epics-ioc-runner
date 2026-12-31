@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M7 in `docs/milestone-d11b3d3.md` is Not started and Ready: review and accept its Implementation Plan. M5 and M9 are Not started and Ready as well; the three are done before the next release (D20, D29). M4 is Blocked on G2.
+Next session entry point: M7 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: its change is made and T1 to T3 passed, and only T4 is open, which waits for M9 (D34). Next is M9: review and accept its Implementation Plan. M5 and M9 are Not started and Ready; the three are done before the next release (D20, D29), and the suite matrix runs once for M7 and M9 (D34). M4 is Blocked on G2.
 
 ## Milestone
 
@@ -21,13 +21,13 @@ Next session entry point: M7 in `docs/milestone-d11b3d3.md` is Not started and R
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
-| M7 | Make setup and install name what cannot start | Milestone | Not started | Yes | M6, D1, D20, D22 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
+| M7 | Make setup and install name what cannot start | Milestone | In progress | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
-| M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Not started | Yes | D29 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
+| M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Not started | Yes | D29, D34 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (6 Complete, 3 Not started, 1 Blocked, 1 Open).
+Milestone tally: 11 assigned work items (6 Complete, 1 In progress, 2 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -63,6 +63,12 @@ Milestone tally: 11 assigned work items (6 Complete, 3 Not started, 1 Blocked, 1
 | D28 | M8 comes before M7 and M5. `master` is not pushed while it holds the M8 entry without its tested fix; the entry, the fix and the documents are pushed together. | 2026-12-29 |
 | D29 | The container mode gets its own work, M9. It is done before the next release, together with M7 and M5, and is not part of the M8 change. | 2026-12-30 |
 | D30 | All system IOCs keep running as one service account; the model does not separate one IOC from another, and `docs/PERMISSION_MODEL.md` says so. Ways to limit the commands that an IOC runs are looked for in M10, which stays in the Backlog. | 2026-12-30 |
+| D31 | The issues of M4, M5, M7, M9 and M10 are filed before the work. Each holds the approach as it is understood, the expected result and the open questions, and is updated as the work goes on. A weakness that is not public yet still gets its issue after its fix. | 2026-12-30 |
+| D32 | `ioc-runner install` refuses a `site.env` that the user of the unit cannot read, by root as well, because it refuses a wrong grammar of that file already and both stop every IOC. | 2026-12-30 |
+| D33 | Setup and `install` go on only with a `procServ` that is shown to be 2.8.0 or later. A version that cannot be read is refused, and an installation with an earlier version gets no transition period. | 2026-12-30 |
+| D34 | The suite matrix on the consumer pair runs once for M7 and M9, after both changes are in the tree, and the check-identity pin is set then. M7 stays open until that run. M5 changes a page only and needs no such run. | 2026-12-30 |
+| D35 | For a member, `install` also computes whether the user of the unit can pass every directory on the path of `site.env` and of the target of a link, instead of leaving links out of the refusal of D32. | 2026-12-30 |
+| D36 | When `site.env` is a link whose target the caller cannot reach, `install` refuses and says so, also when the service account can read the target. The caller cannot tell a missing target from a closed one, and naming a missing one at `install` comes before keeping the earlier result. | 2026-12-30 |
 
 ### Milestone Details
 
@@ -890,7 +896,7 @@ Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each c
 
 Origin: d11b3d3 / M4
 Identity History: none
-GitHub Issue: none
+GitHub Issue: [#174](https://github.com/jeonghanlee/epics-ioc-runner/issues/174)
 Status: Blocked
 
 ##### Summary
@@ -901,7 +907,7 @@ Observed at 2026-12-27T09:08Z (2026-12-27 01:08 PST) in a disposable Rocky Linux
 
 ##### Scope
 
-The removal of the accounts that the system lifecycle suite creates, in `tests/test-system-lifecycle.bash` and `tests/lib/test-m10-system.bash`, takes their mail spool files with it. An account that existed before the run stays in place.
+The removal of the accounts that the system lifecycle suite creates, in `tests/test-system-lifecycle.bash`, `tests/lib/test-m10-system.bash`, `tests/lib/test-environment-file-boundary.bash` and `tests/lib/test-service-account-boundary.bash`, takes their mail spool files with it. An account that existed before the run stays in place.
 
 Out of scope: `tests/test-container-lifecycle.bash`, whose `useradd -r` account gets no mail spool file (Summary), and the probe accounts of `S06`.
 
@@ -945,11 +951,21 @@ The size is two runs of T1 and one of T2. Two reruns are part of it: a run made 
 
 - none
 
+##### GitHub Projection
+
+Title: Leave no mail spool file behind from the system lifecycle suite
+Labels: P3-low, bug, tests
+GitHub Milestone: Backlog
+Observed State: open
+Observed Labels: P3-low, bug, tests
+Observed Milestone: Backlog
+Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:00Z (2026-12-30 00:21:00 PST)
+
 #### M5 - Check the sudoers policy of the manual installation before it is placed
 
 Origin: d11b3d3 / M5
 Identity History: none
-GitHub Issue: none
+GitHub Issue: [#175](https://github.com/jeonghanlee/epics-ioc-runner/issues/175)
 Status: Not started
 
 ##### Summary
@@ -998,6 +1014,16 @@ The size is four runs of T1, two for each form. A run made Incomplete by the env
 ##### Closure Evidence
 
 - none
+
+##### GitHub Projection
+
+Title: Check the sudoers policy of the manual installation before it is placed
+Labels: P2-medium, area/install, area/permissions, docs
+GitHub Milestone: Backlog
+Observed State: open
+Observed Labels: P2-medium, area/install, area/permissions, docs
+Observed Milestone: Backlog
+Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:03Z (2026-12-30 00:21:03 PST)
 
 #### M6 - Keep root-only file content out of the IOC environment
 
@@ -1199,8 +1225,8 @@ Last Compared: 2026-12-29T21:04Z (2026-12-29 13:04 PST); remote update time 2026
 
 Origin: d11b3d3 / M7
 Identity History: none
-GitHub Issue: none
-Status: Not started
+GitHub Issue: [#176](https://github.com/jeonghanlee/epics-ioc-runner/issues/176)
+Status: In progress
 
 ##### Summary
 
@@ -1219,25 +1245,32 @@ Observed at 2026-12-29T10:09Z (2026-12-29 02:09 PST) in the same way on both pla
 | `sleep`, found in `PATH` | not executed | runs | runs |
 | `./st.cmd` and `/usr/bin/sleep` | runs | runs | runs |
 
-No part of the repository checks the version of `procServ`: setup and `ioc-runner` look for an executable file only, and the documents name no minimum. The EPEL package for Rocky Linux 8 is 2.7.0 and the package of Debian 13 is 2.8.0, the latest release of the upstream project on 2026-12-29. `procServ --version` prints `procServ Process Server <version>` with status 0 in all three versions of the table.
+No part of the repository checks the version of `procServ`: setup and `ioc-runner` look for an executable file only, and the documents name no minimum. The EPEL package for Rocky Linux 8 is 2.7.0 and the package of Debian 13 is 2.8.0, the latest release of the upstream project on 2026-12-29. `procServ --version` prints `procServ Process Server <version>` with status 0 in all three versions of the table. The provisioning of the Gate consumers builds `procServ-env` from source on every platform, which gives 2.9.0-dev, so its hosts meet the minimum; a host with the EPEL package does not.
+
+Observed at 2026-12-30T08:31Z (2026-12-30 00:31 PST) in the same way, with the tree of commit 6e390aa set up and with the same results on both platforms:
+
+- `install` by root and by a member ended with status 0 for a `site.env` that a member had moved into place with mode `0600`, and for a `site.env` that is a dangling link or a directory. The start was refused each time.
+- `install` accepted `IOC_CMD=do_install`, the name of a function of the runner, because `command -v` finds functions of the calling shell.
+- `ioc-runner generate` writes the command in the form `./<file>`, so only a configuration written by hand can hold a bare file name.
+- `install` looks for a command in the `PATH` of its caller. A command that only this `PATH` finds was accepted, and its start failed. This happens to a caller who has loaded an EPICS environment and writes `IOC_CMD=softIoc`.
+- An IOC of system mode got its `PATH` from the configuration, else from `site.env`, else from `Environment=` of the unit, else from the service manager, which gives `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin` on both platforms. A member could read the last two with `systemctl show` and `systemctl show-environment`. Observed at 2026-12-30T08:42Z (2026-12-30 00:42 PST); which command started was seen on Debian 13 with `procServ` 2.8.0, because 2.7.0 does not search `PATH`.
 
 ##### Scope
 
-`install` in system and local mode names a `site.env` that the user of the unit cannot read, and says that this is the reason. The plan settles whether root gets a warning or a refusal.
+- `install` in system and local mode refuses a `site.env` that `launch-unit` would refuse for its reader: one that the user of the unit cannot read, or that is not a regular file. A link counts by its target and by every directory on the way to it. The message names the file and the reason. A member of `ioc` who cannot read a file that the service account can read gets that reason instead of the grammar message, and the exit status stays 1. A member who cannot reach the target of a link is refused with that reason; before, `install` passed over such a link and went on (D36). The check comes before the one of the configuration, so an unusable `site.env` is named before a command that only its `PATH` finds.
+- `install` looks for an `IOC_CMD` without a slash in the `PATH` that the IOC gets, not in the one of the caller, and counts only files, not functions and builtins of the shell. It refuses a command that this `PATH` does not find, and names the form `./<file>` when `IOC_CHDIR` holds an executable file of that name. The `PATH` of a unit is the one that its drop-ins leave, with `ExecSearchPath=`, `EnvironmentFile=` and `UnsetEnvironment=`. In container mode, where the supervisor gives the `PATH`, and when the service manager does not answer or the settings of the unit do not show it, as with an unreadable file, `PAMName=` or `PassEnvironment=PATH`, the `PATH` of the caller stays the one that counts, and a refusal says so.
+- Setup in each of its forms (`--full`, `--container` and without an option), and `install` in local and container mode, go on only when `procServ --version` shows 2.8.0 or later. Where no `procServ` is found, the container form and the one without an option go on as before, because they write no path to it, and `install` refuses then. They check this before they change anything, and name the version found and the minimum. `install` in system mode chooses no `procServ`: the unit names the one that setup chose.
+- `README.md`, `docs/INSTALL.md`, `docs/CLI_REFERENCE.md` and `CHANGELOG.md` state the minimum and the refusals. `CHANGELOG.md` says that a host with an earlier version updates `procServ` first in every mode, because setup refuses it, and in local mode, where `make install.user` does not check it, `install` does after the IOC was stopped.
 
-`install` in system and local mode names an `IOC_CMD` that is a file name of `IOC_CHDIR` without a path, and gives the form that starts. A name that only `PATH` finds stays accepted, because it starts from `procServ` 2.8.0 on.
-
-Setup and `install` in local and container mode refuse a `procServ` before 2.8.0 before they change anything, and name the version found and the minimum. The plan settles what they do when the version cannot be read. `README.md`, `docs/INSTALL.md` and `CHANGELOG.md` state the minimum, and `CHANGELOG.md` says that a Rocky Linux 8 host with the EPEL package needs a newer build. `install` in system mode chooses no `procServ`: the unit names the one that setup chose.
-
-Out of scope: a change of the owner or mode of `site.env` by the runner, the start itself, and the check of `site.env` in container mode, which does not read the file.
+Out of scope: a change of the owner or mode of `site.env` by the runner, the start itself, the check of `site.env` in container mode, which does not read the file, and the version of the `procServ` that an installed unit already names.
 
 ##### Completion Criteria
 
-- With a `site.env` that `ioc-srv` cannot read, `install` by root and by a member of `ioc` prints a message that names the file and says that the user of the unit cannot read it, on Rocky Linux 8.10 and Debian 13.
-- In local mode, `install` by a user who cannot read their own `site.env` prints that message too, on both platforms.
-- With `IOC_CMD=st.cmd` and the file in `IOC_CHDIR`, `install` prints a message that names `IOC_CMD` and the form `./st.cmd`, on both platforms.
-- With `procServ` 2.7.0, setup and `install` in local and container mode end with a nonzero status and the message of the scope, and change no file. With 2.8.0 and 2.9.0-dev they go on.
-- With a readable `site.env` and without one, and with an `IOC_CMD` that holds a path or that `PATH` finds, the output and the exit status of `install` do not change.
+- With a `site.env` that `ioc-srv` cannot read, also because a directory on the way to the target of a link is closed for it, or that is not a regular file, `install` by root and by a member of `ioc` is refused on Rocky Linux 8.10 and Debian 13 with a message that names the file and the reason, and changes no file. Local mode does the same for the invoking user.
+- With `IOC_CMD=st.cmd` and the file in `IOC_CHDIR`, `install` is refused with a message that names the form `./st.cmd`. The name of a function of the runner, and a command that only the `PATH` of the caller finds, are refused as not found, and the message names the `PATH` that was searched.
+- With `procServ` 2.7.0, and with one whose version cannot be read, setup in each of its forms and `install` in local and container mode are refused with the message of the scope and change no file. With 2.8.0 and 2.9.0-dev they go on.
+- With `procServ` 2.8.0 or later, the output and the exit status of `install` do not change for a configuration that starts, except for a caller who cannot reach the target of a linked `site.env` (D36).
+- The documents state the minimum version, and `CHANGELOG.md` the order of the update.
 - The repository change has landed.
 
 ##### Dependencies And Decisions
@@ -1245,39 +1278,136 @@ Out of scope: a change of the owner or mode of `site.env` by the runner, the sta
 - M6: the launch command that refuses the start.
 - D1: the platforms.
 - D20: when this work is done.
-- D22: the minimum version of `procServ`.
+- D22, D33: the minimum version of `procServ`, and what is refused.
+- D32, D35: the refusal of an unreadable `site.env`, links included.
+- D36: the refusal of a link whose target the caller cannot reach.
+- D34: T4 waits for the change of M9.
 
 ##### Implementation Plan
 
-Plan Status: draft
-Plan Acceptance: none
-Implementation Authorization: none
+Plan Status: accepted
+Plan Acceptance: 2026-12-30
+Implementation Authorization: 2026-12-30
 Superseded Plan Artifacts: none
 
-1. Add the check of `site.env` to the step of `install` in `bin/ioc-runner` that reads the file, and the check of `IOC_CMD` to `validate_conf`; T1 closes it.
-2. Add the version check to the place where setup and `ioc-runner` choose the `procServ` executable, and state the minimum in the documents; T3 closes it.
-3. Add the cases of T1 and T3 to a tracked suite and update `docs/CLI_REFERENCE.md`; T2 closes it.
-4. Run T1, T3 and T2 and record them under Verification Results.
+1. Write a temporary driver for the checks of the design table below. T1 closes it.
+2. In `do_install` of `bin/ioc-runner`, check `site.env` before its grammar and before the configuration: skip an absent file, refuse one that is not a regular file, and refuse one that the user of the unit cannot read. Root makes a real read as that user through `RUNUSER_BIN`. A member cannot become that user, so the runner computes the access from `getfacl`, or from the mode when `getfacl` is absent, by the rule of the kernel. The first entry that applies decides: the owner entry; the entry of a named user, limited by the mask; the entries of the groups of the user, limited by the mask; the entry of others. The mask does not limit the owner and others, and a group that applies without the right is not passed over for others. The same rule with the right `x` applies to every directory on the path, and on the way to the target of each link (D35). T2 closes it.
+3. In `validate_conf`, look up an `IOC_CMD` without a slash with `type -P` in the `PATH` of the IOC: the value of the configuration, else of `site.env`, else of the unit; in local mode with `--user`. For the unit, take the settings in the order of systemd: `systemctl show-environment`, then `ExecSearchPath=`, `PassEnvironment=`, `Environment=`, `EnvironmentFile=`, `PAMName=` and `UnsetEnvironment=` of `systemctl show`. When it is not found and `IOC_CHDIR` holds an executable file of that name, refuse it with the form `./<file>`. T2 closes it.
+4. Add the constant `PROCSERV_MIN_VERSION="2.8.0"` and one function to `bin/ioc-runner` and to `bin/setup-system-infra.bash`. The function reads the line `procServ Process Server <major>.<minor>.<patch>` and compares the three numbers. Setup calls it in its preflight in each of its forms, and `do_install` calls it in local and container mode before it writes the configuration; today that mode looks for the executable only afterwards. T2 closes it.
+5. Add the tracked checks listed below. Let the doubles of `procServ` in `tests/test-error-handling.bash`, `tests/test-local-lifecycle.bash` and `tests/lib/setup-type-isolation.bash` print a version line, and write `./st.cmd` in the two cases of the error handling suite that use the bare name for another purpose. In `tests/lib/test-m10-local.bash`, wait for the control socket after the restart in S37, before `inspect` runs: the new process exists before its socket does. In `tests/README.md`, state the login service and the user manager that the local suite needs. T3 closes it.
+6. Update the documents, the counts and the inventories. T3 closes the counts.
+7. Run T2 and T3. T4 runs after the change of M9 is in the tree as well (D34), and sets the check-identity pin. This work stays open until then.
 
 ##### Test Plan
 
 | Label | Layer | Method | Environment | Expected Result |
 | --- | --- | --- | --- | --- |
-| T1 | Reproduction and fix | `install` in system mode by root and by a member of `ioc`, and in local mode by an ordinary user, each with an unreadable, a readable and an absent `site.env`, and with the four values of `IOC_CMD` of the Summary, with the runner before the change and with the changed runner | One systemd container for each platform | Before the change the three cases of `site.env` and the accepted `IOC_CMD=st.cmd` of the Summary show; with the change the first three print the message of the first criterion and the last one that of the third, and the cases of the fifth criterion do not change |
-| T2 | Existing suites | The suite that holds the new cases, and `tests/test-error-handling.bash` | Development host, or a container for each platform when the suite needs the system infrastructure | Both suites pass with the counts of `tests/reporting-counts.csv` |
-| T3 | Minimum version | Setup, and `install` in local and container mode, with `procServ` 2.7.0, 2.8.0 and 2.9.0-dev, and a list of the files before and after each refused run | Setup and local mode: systemd containers of Rocky Linux 8.10 with the EPEL package, of Debian 13 with its package, and with the build that the site uses. Container mode: the Rocky Linux 8 and Debian 13 images of `tests/run-container-tests.bash`, which hold s6 and `procServ` 2.9.0-dev, with `s6-svscan` running, the EPEL package (2.7.0) and the Debian package (2.8.0) added, and `IOC_RUNNER_PROCSERV_TOOL` naming the executable under test | 2.7.0 is refused with the message that names both versions and with no changed file; the other two go on. A run that ends with another message, such as a missing `s6-svscan`, is Incomplete |
+| T1 | Reproduction, unfixed tree | The driver runs every check of the design table | One systemd container for each platform with the builds of `procServ` named below, commit 6e390aa | The checks that the table names as seen failing in T1 fail for that reason; the others pass, and their output is kept |
+| T2 | Fix and its proof | The same driver, then the rows R1 to R9, each on a changed copy of the runner or of setup | The same, changed tree | Every check passes, and each row fails the checks that it names |
+| T3 | Existing suites with the new checks | The error handling, source regression, system lifecycle and local lifecycle suites, and `tests/run-container-tests.bash` | A systemd container for each platform with `procServ` 2.9.0-dev, and for the local suite with `systemd-logind` running and lingering on for its account, as `tests/README.md` states; the four images of the container suite, which hold that version | No record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the counts are those of `tests/reporting-counts.csv` |
+| T4 | Suite matrix | `gate/drivers/control/suites.bash`, once for this work and M9 (D34) | Consumer pair, with the changes of both | No record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`; the only failure that the driver reports is the check identity |
+
+###### Claims
+
+- A: `install` refuses what a start cannot run and names the reason, and changes no file.
+- B: what starts today installs as before, except in the case of D36.
+- C: setup and `install` go on only with `procServ` 2.8.0 or later.
+
+Passed needs all checks of a claim; Failed needs an observed violation; a check without its evidence is Incomplete.
+
+###### Checks of the driver
+
+Each check sets its own `site.env`, configuration and `procServ`, reads them back before the command, and compares a SHA-256 list of the configuration and unit directories before and after. The changed tree and each row run in their own new container, because a configuration that an earlier run installed changes the output of `install` and hides a file that is written again with the same content. Each container holds `systemd`, `s6` and three builds of `procServ`, made on that platform from `procServ-env` with its `SRC_TAG`:
+
+| `procServ` | `SRC_TAG` | Use |
+| --- | --- | --- |
+| 2.9.0-dev | `073f290`, the default | At `/usr/local/bin/procServ`, where setup and `install` find it: every check that names no version |
+| 2.8.0 | `v2.8.0` | `version-kept` |
+| 2.7.0 | `V2.7.0` | `version-old` |
+
+The two older builds lie outside the search paths and are selected with `IOC_RUNNER_PROCSERV_PATH` for setup and with `IOC_RUNNER_PROCSERV_TOOL` for `install`. They were built and printed their versions on both platforms at 2026-12-30T08:52Z (2026-12-30 00:52 PST). A small program stands in for `procServ` only for an output that no build gives, in `version-unread` and for `2.10.0` and `3.0.0`: `procServ` is the outer boundary of this work.
+
+| Check | Claim | Input | Passes when | Expected value from | Seen failing in |
+| --- | --- | --- | --- | --- | --- |
+| `env-refused` | A | a file of a member with mode `0600` moved into place; a dangling link; a directory; each installed by root and by a member | status 1, the message names the file and the reason, no file changed | D32, `launch-unit` | T1 |
+| `env-caller` | A | a file that `ioc-srv` can read and the member cannot; a link to one that `ioc-srv` can reach and the member cannot; both installed by the member | status 1, the message says that the caller cannot read or reach it, and for the link nothing about a start | Scope, D36 | T1 |
+| `env-path` | A | a `site.env` that only its owner can read, with a `PATH` that finds `IOC_CMD`, installed by another member | status 1, the message names `site.env` and not the command | Scope | T1 |
+| `env-local` | A | the own `site.env` with mode `0000`, local mode | status 1 with that reason | D32 | T1 |
+| `env-access` | A | sixteen files and nine links. Files: the owners root, member and `ioc-srv`, each with the modes `0600`, `0604`, `0640` and `0660`; an entry for `ioc-srv` with the mask `r--` and with `---`; and, both with the mask `---`, others with `r--` and the owner `ioc-srv` with `r--`. Links: to a file in open directories, by an absolute and a relative path; below a closed home directory; below a directory that a named entry opens, and one whose mask closes it; below one that the group opens; through a second link in a closed directory; through a linked directory; and through `..` of a closed one | the access that the runner computes for a member equals a real read as `ioc-srv` | the kernel | T1 and rows R1, R2 and R7 |
+| `cmd-refused` | A | `st.cmd` in `IOC_CHDIR`; `do_install`; a command that only the `PATH` of the caller finds; one that the `PATH` of a drop-in finds, taken away with `UnsetEnvironment=` | status 1; the first message names `./st.cmd`, the others the `PATH` that was searched; no file changed | the start of each | T1 and rows R3, R4 and R8 |
+| `cmd-kept` | B | `sleep` from `PATH`, `./st.cmd`, `/usr/bin/sleep`; a command found through `PATH` of the configuration, of `site.env` and of a drop-in, there also in a directory with a space, from an `EnvironmentFile=`, from `PAMName=` and, with systemd 250 or later, from `ExecSearchPath=`, while the caller has it in `PATH` as well; `site.env` absent and written in the ways of `docs/NETWORK_ENV.md` | output and status equal to T1, and the start succeeds | T1 | row R4 |
+| `version-old` | C | 2.7.0 with the three forms of setup, `install --local` and `install --container` | nonzero status, both versions in the message, no file changed | D22, D33 | T1 and rows R5 and R9 |
+| `version-unread` | C | no output, another text, a nonzero status, `true` from coreutils | as `version-old`, with the message that the version cannot be read | D33 | T1 and row R9 |
+| `version-kept` | C | 2.8.0 and 2.9.0-dev, and the lines `2.10.0` and `3.0.0`; the three forms of setup without a `procServ` | setup and `install` go on; without a `procServ` only the full setup is refused | D22, Scope | row R6 |
+
+| Row | Change | Expected failing check |
+| --- | --- | --- |
+| R1 | The computed access ignores the mask | `env-access` |
+| R2 | The computed access limits the owner and others by the mask | `env-access` |
+| R3 | The command is looked up in the `PATH` of the caller | `cmd-refused` |
+| R4 | The command is looked up in the default `PATH` of the service manager only | `cmd-kept`, `cmd-refused` |
+| R5 | The version is checked after the configuration is written | `version-old` |
+| R6 | Versions are compared as text | `version-kept` |
+| R7 | The computed access ignores the directories of the path | `env-access` |
+| R8 | The lookup ignores `UnsetEnvironment=` | `cmd-refused` |
+| R9 | Only the full setup checks the version | `version-old`, `version-unread` |
+
+###### New checks of the suites
+
+| Suite | New checks |
+| --- | --- |
+| `error-handling` | 11: the three refusals of `IOC_CMD`; the unreadable `site.env` in local mode, its status and message, with the check that the user is not root; the old and the unreadable version, status and message each; `2.10.0` accepted |
+| `source-regression` | 3: each form of setup refuses the old version, and none changes a file; both scripts hold the same minimum |
+| `system-lifecycle` | 2: `install` by a member refuses a `site.env` that `ioc-srv` cannot read, and names it |
+| `container-lifecycle` | 1: `install` refuses the old version before it writes the configuration |
+
+###### Safeguards and size
+
+- Expected results come from the start of the same configuration, from a real read as `ioc-srv`, and from D22, D32 and D33, not from the code under test.
+- Each run keeps its command lines, output and exit status, the commit or tree, the package builds, and the SHA-256 of the scripts under test. No check reads a time, and no result depends on a rate.
+- Checks: 10 in the driver and 17 new ones in the tracked suites.
+- Size: 36 runs in containers: on each platform a rehearsal, T1, the changed tree and nine rows of T2, and four suites; and the container suite on four images. T4 is one more run on the consumer pair, for this work and M9.
+- Reruns that belong to the size: a run made Incomplete by the environment runs once more alone, the runs that used a test file run again after it changes, and T2 runs again when its rows did not start from the same state.
 
 ##### Verification Results
 
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | Not run | Rocky Linux 8.10 and Debian 13 containers | Pending | none |
-| T2 | Not run | Development host or containers | Pending | none |
-| T3 | Not run | Containers | Pending | none |
+| T1 | 2026-12-30T22:00Z on both (2026-12-30 14:00 PST) | Rocky Linux 8.10 and Debian 13 containers, unfixed tree 6e390aa | Passed | With the same results on both platforms, the eight checks that the design table names as seen failing in T1 failed for that reason: `install` accepted each unreadable or irregular `site.env`, the four commands and every `procServ`, gave the grammar message to the caller and to the local user who could not read the file, and named the command instead of the unreadable `site.env` in `env-path`. `cmd-kept` and `version-kept` passed, and their output is the reference of T2 |
+| T2 | 2026-12-30T22:01Z to 22:09Z (2026-12-30 14:01 to 14:09 PST) | Rocky Linux 8.10 and Debian 13 containers, changed tree | Passed | All ten checks passed on both platforms, with the output of `cmd-kept` equal to T1. Each of the rows R1 to R9 then failed exactly the checks that it names, on both |
+| T3 | 2026-12-30T21:35Z to 21:59Z (2026-12-30 13:35 to 13:59 PST) | Rocky Linux 8.10 and Debian 13 containers, and the Debian 13, Ubuntu 24, Rocky Linux 8 and Rocky Linux 10 images of the container suite; `procServ` 2.9.0-dev in all | Passed | `error-handling` 568, `source-regression` 199, `system-lifecycle` 423 and `local-lifecycle` 449 checks on each platform, and `container-lifecycle` 86 on each of the four images, as in `tests/reporting-counts.csv`. No check closed as `FAIL`, `SKIP` or `SCRIPT_ERROR`; as `NA` closed `source-regression.S23.symlink.absent-parent-created` on Debian 13 and the four checks of `local-lifecycle.S29` on Rocky Linux 8.10, where that step does not apply |
+| T4 | Not run | Consumer pair | Pending | none |
+
+T1 and T2 ran on `systemd-239-82.el8_10.21`, `sudo-1.9.5p2-2.el8_10` and `acl-2.4.0-1.el8_10` on Rocky Linux 8.10, and on `systemd` 257.13-1~deb13u1, `sudo` 1.9.16p2-3+deb13u9 and `acl` 2.3.2-2+b1 on Debian 13. SHA-256 of the driver, the same in all runs: `2fe1328e4cdcc97e6cc54db0f80dc0632f7e6c412f4aefae1f435e3aeaabd652`. The driver is temporary and not part of the tracked tree. SHA-256 of the scripts under test, the same on both platforms:
+
+| File | T1 | T2, T3 |
+| --- | --- | --- |
+| `bin/ioc-runner` | `de556e3b237b8d028552e68576251cf47cff6294c239f45a1cd1717ec46cc9db` | `8225990eb2347c3daf7f9d3ad39558d5925cb01c23114764664d6f2516fa64ac` |
+| `bin/setup-system-infra.bash` | `6653ffae61510031bab01cc2f75720fc3ea1194a4d27cf842333779cc2680710` | `3683490c0d09f039e99b54892ca610bf340dc95dafa8b6ff80eebe97f80b624b` |
+
+Earlier runs of the same day do not count. In the first T2 the rows ran one after the other in one container, and a configuration left by an earlier row changed the output of the next. T1, T2 and T3 then passed three times, from 2026-12-30T08:58Z to 21:16Z (2026-12-30 00:58 to 13:16 PST), with trees that changed afterwards: the first did not examine the directories on the path of a link (D35), the second checked `procServ` in the full setup only and did not read the whole `PATH` of a unit, and the third did not read `ExecSearchPath=`, `PAMName=` and `PassEnvironment=`. The third T2 also showed that row R4 fails `cmd-refused` as well as `cmd-kept`, because it ignores `UnsetEnvironment=`; its prediction was corrected before the final series. A T1 and T2 at 21:34Z to 21:35Z (13:34 to 13:35 PST) failed `cmd-kept` by a fault of the driver, which took the PAM process of systemd for the IOC.
+
+`env-access` uses `getfacl`. Without it, the runner computes from the mode: observed at 2026-12-30T22:00Z (2026-12-30 14:00 PST) on both platforms with `getfacl` moved away and no ACL on `/etc/procServ.d`, the answer for sixteen files and two links equalled a real read as `ioc-srv`.
+
+For 32 ways to give a unit its `PATH`, the answer of `install` was compared with a real start, in system mode on both platforms at 2026-12-30T21:34Z (2026-12-30 13:34 PST). They agreed for 29. The other three are units whose `PATH` the caller cannot read: a file that only root reads, a file with a comment form that the runner does not accept, and `PassEnvironment=PATH`; there the `PATH` of the caller is searched.
+
+T2 and T3 ran on the changed tree before its commit. SHA-256 of the changed test files of T3: `tests/test-error-handling.bash` `85ba3853f1cdf32a0624465061b1dea32fc5bc552812b4a7836c0accaa08b3ac`, `tests/test-source-regression.bash` `d910dbbf2f90e29fdc39dd4dd6e8ca5ae247ad9b9effbb38579c924cca8c9a14`, `tests/lib/setup-type-isolation.bash` `5f7b7150ff669b8110c3e8caf9b80cb9d3a90c29af27bab15d3ac6fed540e736`, `tests/lib/test-environment-file-boundary.bash` `7c197543f7df5346bb7c618a048abbec4c4b057fe8e2da1750cd0f5c06c4c199` and `tests/test-container-lifecycle.bash` `10279811e857228c64b51fa923e416933b9d6ad38f977950197205b2a8223ec0`. The local lifecycle suite ran with `tests/test-local-lifecycle.bash` `3c8d288951ef0d701225be8598a50fce497c72232736b43a7c6ca4d9045e9b58` and `tests/lib/test-m10-local.bash` `86eeaa7f30ef0ff476ea247706660999326d648ff24857f0002a73ed11792462`; the other suites do not read these two files.
+
+Before the wait for the socket was added, the two checks `local-lifecycle.S37.ps-status-one-inspect-completes` and `local-lifecycle.S37.ps-status-one-reaches-final-snapshot` failed in two of three runs on Debian 13, because `inspect` ran before the restarted IOC had its control socket. The cause is in the suite and not in this change: observed on Debian 13 on 2026-12-30, a restart followed at once by `inspect` met no socket in 31 and 30 of 60 rounds with the tree of commit 6e390aa, in 30 and 29 with the changed tree, and in 0 of 120 with the wait. On Rocky Linux 8.10 two checks of S32 failed while the image held `systemd-logind` masked.
 
 ##### Closure Evidence
 
 - none
+
+##### GitHub Projection
+
+Title: Make setup and install name what cannot start
+Labels: P2-medium, area/install, enhancement
+GitHub Milestone: Backlog
+Observed State: open
+Observed Labels: P2-medium, area/install, enhancement
+Observed Milestone: Backlog
+Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:06Z (2026-12-30 00:21:06 PST)
 
 #### M8 - Keep an IOC from controlling and reconfiguring other IOCs
 
@@ -1539,7 +1669,7 @@ Last Compared: 2026-12-30T05:24Z (2026-12-29 21:24 PST); remote update time 2026
 
 Origin: d11b3d3 / M9
 Identity History: none
-GitHub Issue: none
+GitHub Issue: [#177](https://github.com/jeonghanlee/epics-ioc-runner/issues/177)
 Status: Not started
 
 ##### Summary
@@ -1571,6 +1701,7 @@ Out of scope: the system mode, which M8 covers; the local mode, where the IOC ru
 ##### Dependencies And Decisions
 
 - D29: when this work is done.
+- D34: the suite matrix of M7 / T4 runs after this change and covers it on the consumer pair.
 
 ##### Implementation Plan
 
@@ -1582,7 +1713,7 @@ Superseded Plan Artifacts: none
 1. In `bin/setup-system-infra.bash`, give `/etc/procServ.d` the mode `2750` in container mode; T1 closes it.
 2. In `bin/ioc-runner`, write a configuration with mode `0640` in container mode; T1 closes it.
 3. Add the attempts from inside a running IOC to `tests/test-container-lifecycle.bash`, and update the counts, the inventory and the documents; T2 closes it.
-4. Run T1 and T2 and record them under Verification Results.
+4. Run T1 and T2 and record them under Verification Results. Then run M7 / T4 with this change in the tree (D34).
 
 ##### Test Plan
 
@@ -1601,6 +1732,16 @@ Superseded Plan Artifacts: none
 ##### Closure Evidence
 
 - none
+
+##### GitHub Projection
+
+Title: Keep an IOC of a container from reconfiguring other IOCs
+Labels: P2-medium, area/install, area/permissions, bug
+GitHub Milestone: Backlog
+Observed State: open
+Observed Labels: P2-medium, area/install, area/permissions, bug
+Observed Milestone: Backlog
+Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:09Z (2026-12-30 00:21:09 PST)
 
 #### G1 - Gate consumers for the acceptance runs
 
@@ -1686,7 +1827,7 @@ Backlog tally: 1 unassigned work item.
 
 Origin: d11b3d3 / M10
 Identity History: none
-GitHub Issue: none
+GitHub Issue: [#178](https://github.com/jeonghanlee/epics-ioc-runner/issues/178)
 Status: Open
 
 ##### Summary
@@ -1739,6 +1880,16 @@ Superseded Plan Artifacts: none
 ##### Closure Evidence
 
 - none
+
+##### GitHub Projection
+
+Title: Find ways to limit the commands that an IOC can run
+Labels: P3-low, area/permissions, area/template, question
+GitHub Milestone: Backlog
+Observed State: open
+Observed Labels: P3-low, area/permissions, area/template, question
+Observed Milestone: Backlog
+Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:11Z (2026-12-30 00:21:11 PST)
 
 ## History
 

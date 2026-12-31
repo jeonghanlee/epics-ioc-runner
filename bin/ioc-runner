@@ -83,6 +83,10 @@ if [[ "${HOME_TRUSTED}" -eq 1 ]]; then
     PROCSERV_SEARCH_PATHS=("${HOME}/.local/bin/procServ" "${PROCSERV_SEARCH_PATHS[@]}")
 fi
 
+# Earliest procServ that install accepts for the local unit and the container
+# service. setup-system-infra.bash holds the same value for the system unit.
+declare -g PROCSERV_MIN_VERSION="2.8.0"
+
 # EXEC_MODE selects the lifecycle backend: "system" and "local" drive systemd
 # (system-wide and user units), "container" drives s6 under SCAN_DIR.
 declare -g EXEC_MODE="system"
@@ -732,7 +736,7 @@ function run_systemctl {
         "${SYSTEMCTL_BIN}" --user "${action}" "$@"
     else
         case "${action}" in
-            is-active|is-enabled|status|cat|show)
+            is-active|is-enabled|status|cat|show|show-environment)
                 "${SYSTEMCTL_BIN}" "${action}" "$@"
                 ;;
             *)
@@ -1912,6 +1916,178 @@ function classify_extra_patterns {
 }
 
 
+# Splits a list that systemctl prints into words. A word with a space comes in
+# double quotes or in the form $'...', where a backslash protects one character.
+function split_systemctl_words {
+    local text="$1"
+    local -n _sw_words="$2"
+    local word="" char="" quote=""
+    local started=0 index=0
+
+    _sw_words=()
+    for (( index = 0; index < ${#text}; index++ )); do
+        char="${text:index:1}"
+        if [[ -n "${quote}" ]]; then
+            if [[ "${char}" == "${quote}" ]]; then
+                quote=""
+                continue
+            elif [[ "${char}" == "\\" ]]; then
+                index=$((index + 1))
+                char="${text:index:1}"
+            fi
+        elif [[ "${char}" == '"' ]]; then
+            quote='"'
+            started=1
+            continue
+        elif [[ "${char}" == '$' && "${text:index+1:1}" == "'" ]]; then
+            quote="'"
+            started=1
+            index=$((index + 1))
+            continue
+        elif [[ "${char}" == " " ]]; then
+            if (( started )); then
+                _sw_words+=("${word}")
+            fi
+            word=""
+            started=0
+            continue
+        fi
+        word+="${char}"
+        started=1
+    done
+    if (( started )); then
+        _sw_words+=("${word}")
+    fi
+}
+
+# Prints the PATH that the service manager gives to the unit of the IOC. The
+# order is the one of systemd: the manager, ExecSearchPath= where systemd has it,
+# PassEnvironment=, Environment=, EnvironmentFile=, PAMName=, and UnsetEnvironment=
+# at the end. Without any PATH procServ searches the default of the C library.
+# Returns 1 when the setting that decides does not show its PATH: a file that cannot be
+# read, PAMName=, or PassEnvironment=, which hands on the PATH of systemd itself.
+function unit_search_path {
+    local properties="" manager="" line="" word="" file=""
+    local value="/bin:/usr/bin"
+    local environment="" unset_list="" pass_list="" exec_search="" pam_name=""
+    local readable=1 optional=0
+    local -a words=() files=()
+    local -A file_map=()
+
+    properties=$(run_systemctl show "epics-@${IOC_NAME}.service" \
+        -p ExecSearchPath -p PassEnvironment -p Environment -p EnvironmentFiles \
+        -p PAMName -p UnsetEnvironment 2>/dev/null) || return 1
+    manager=$(run_systemctl show-environment 2>/dev/null) || return 1
+    while IFS= read -r line; do
+        case "${line}" in
+            ExecSearchPath=*) exec_search="${line#*=}" ;;
+            PassEnvironment=*) pass_list="${line#*=}" ;;
+            PAMName=*) pam_name="${line#*=}" ;;
+            Environment=*) environment="${line#*=}" ;;
+            EnvironmentFiles=*) files+=("${line#*=}") ;;
+            UnsetEnvironment=*) unset_list="${line#*=}" ;;
+        esac
+    done <<< "${properties}"
+
+    while IFS= read -r line; do
+        if [[ "${line}" == PATH=* ]]; then
+            split_systemctl_words "${line}" words
+            value="${words[0]#PATH=}"
+        fi
+    done <<< "${manager}"
+
+    split_systemctl_words "${exec_search}" words
+    if (( ${#words[@]} )); then
+        printf -v value "%s:" "${words[@]}"
+        value="${value%:}"
+    fi
+
+    split_systemctl_words "${pass_list}" words
+    for word in "${words[@]+"${words[@]}"}"; do
+        [[ "${word}" != "PATH" ]] || readable=0
+    done
+
+    split_systemctl_words "${environment}" words
+    # An older systemctl prints this text in place of a value with a space.
+    [[ "${environment}" != *"[unprintable]"* ]] || readable=0
+    for word in "${words[@]+"${words[@]}"}"; do
+        if [[ "${word}" == PATH=* ]]; then
+            value="${word#PATH=}"
+            readable=1
+        fi
+    done
+
+    for line in "${files[@]+"${files[@]}"}"; do
+        optional=0
+        [[ "${line}" != *" (ignore_errors=yes)" ]] || optional=1
+        file="${line% (ignore_errors=*)}"
+        if [[ -f "${file}" && -r "${file}" ]] && parse_conf_file "${file}" file_map 2>/dev/null; then
+            if [[ -v "file_map[PATH]" ]]; then
+                value="${file_map[PATH]}"
+                readable=1
+            fi
+        elif (( ! optional )) || [[ -e "${file}" || ! -x "${file%/*}/" ]]; then
+            readable=0
+        fi
+    done
+
+    [[ -z "${pam_name}" ]] || readable=0
+
+    split_systemctl_words "${unset_list}" words
+    for word in "${words[@]+"${words[@]}"}"; do
+        if [[ "${word}" == "PATH" ]] || { (( readable )) && [[ "${word}" == "PATH=${value}" ]]; }; then
+            value="/bin:/usr/bin"
+            readable=1
+        fi
+    done
+
+    (( readable )) || return 1
+    printf "%s" "${value}"
+}
+
+# Prints the PATH in which procServ will look for an IOC_CMD without a slash:
+# the one that launch-unit exports from <ioc>.conf or site.env, else the one of
+# the unit. Returns 1 with the PATH of the caller, which stands in for the one of
+# the IOC, in container mode, where the supervisor gives it, and when the unit
+# does not tell. A site.env that cannot be used is passed over; install has
+# refused it before.
+function ioc_search_path {
+    local -n _sp_conf="$1"
+    local -A _sp_site=()
+
+    if [[ -v "_sp_conf[PATH]" ]]; then
+        printf "%s" "${_sp_conf[PATH]}"
+        return 0
+    fi
+    if [[ "${EXEC_MODE}" != "container" ]]; then
+        if [[ -f "${CONF_DIR}/site.env" && -r "${CONF_DIR}/site.env" ]] \
+           && parse_conf_file "${CONF_DIR}/site.env" _sp_site 2>/dev/null \
+           && [[ -v "_sp_site[PATH]" ]]; then
+            printf "%s" "${_sp_site[PATH]}"
+            return 0
+        fi
+        if unit_search_path; then
+            return 0
+        fi
+    fi
+    printf "%s" "${PATH}"
+    return 1
+}
+
+# Succeeds when the given PATH holds an executable file of the given name, seen
+# from IOC_CHDIR, where procServ starts it. Functions and builtins of this
+# shell do not count. An empty PATH means the current directory.
+function command_in_path {
+    local name="$1"
+    local search_path="$2"
+    local start_dir="$3"
+    local found=""
+
+    found=$(cd -- "${start_dir}" 2>/dev/null && PATH="${search_path:-.}" && type -P -- "${name}") || return 1
+    [[ "${found}" == /* ]] || found="${start_dir}/${found}"
+    [[ -f "${found}" && -x "${found}" ]]
+}
+
 # Validate the configuration file strictly before any deployment actions
 function validate_conf {
     local conf_file="$1"
@@ -1921,6 +2097,7 @@ function validate_conf {
     local display_name="${3:-$1}"
     local error_count=0
     local current_user current_group exec_bin
+    local search_path="" path_owner=""
     local found_user found_group chdir cmd
     local required_user required_group required_mode
     local opposite_user opposite_group opposite_mode
@@ -2121,8 +2298,24 @@ function validate_conf {
             elif [[ -n "${cmd}" ]]; then
                 read -r exec_bin _ <<< "${cmd}"
 
-                # Verify if the binary is executable in the target directory or available in the system PATH
-                if [[ ! -x "${chdir}/${exec_bin}" ]] && ! command -v "${exec_bin}" >/dev/null 2>&1; then
+                # A command without a slash is looked up in the PATH of the IOC,
+                # never in IOC_CHDIR, so a file there needs its path.
+                if [[ "${exec_bin}" != */* ]]; then
+                    path_owner="The IOC looks for it in this PATH"
+                    search_path=$(ioc_search_path "$2") || path_owner="The PATH of the IOC cannot be read here, so yours was searched"
+                    if command_in_path "${exec_bin}" "${search_path}" "${chdir}"; then
+                        :
+                    elif [[ -f "${chdir}/${exec_bin}" && -x "${chdir}/${exec_bin}" ]]; then
+                        printf "Error: IOC_CMD names a file of IOC_CHDIR without its path: %s\n" "${exec_bin}" >&2
+                        printf "  Hint: Write IOC_CMD=\"./%s\".\n" "${exec_bin}" >&2
+                        error_count=$((error_count + 1))
+                    else
+                        printf "Error: Command not executable or not found: %s\n" "${exec_bin}" >&2
+                        printf "  Hint: %s: %s\n" "${path_owner}" "${search_path}" >&2
+                        error_count=$((error_count + 1))
+                    fi
+                # Verify that the binary is executable in the target directory or at its own path
+                elif [[ ! -x "${chdir}/${exec_bin}" ]] && ! command -v "${exec_bin}" >/dev/null 2>&1; then
                     printf "Error: Command not executable or not found: %s\n" "${exec_bin}" >&2
                     printf "  Hint: Did you forget 'chmod +x %s'?\n" "${exec_bin}" >&2
                     printf "  Hint: Is it a valid system command in your PATH?\n" >&2
@@ -2211,6 +2404,32 @@ function resolve_procserv_tool {
 
     printf "%s\n" "Error: procServ executable not found in standard paths." >&2
     exit 1
+}
+
+# Reports and returns 1 unless the given procServ names PROCSERV_MIN_VERSION or a
+# later version. A version that cannot be read is refused as well.
+function require_procserv_version {
+    local tool="$1"
+    local reported=""
+    local index=0
+    local -a found=() minimum=()
+    local pattern='^procServ Process Server ([0-9]+)\.([0-9]+)\.([0-9]+)'
+
+    if ! reported=$("${tool}" --version 2>/dev/null </dev/null) || [[ ! "${reported}" =~ ${pattern} ]]; then
+        printf "Error: %s\n" "The version of procServ at ${tool} cannot be read; ${PROCSERV_MIN_VERSION} or later is required." >&2
+        return 1
+    fi
+    found=("${BASH_REMATCH[@]:1:3}")
+    IFS=. read -r -a minimum <<< "${PROCSERV_MIN_VERSION}"
+    for index in 0 1 2; do
+        if (( 10#${found[index]} > 10#${minimum[index]} )); then
+            return 0
+        elif (( 10#${found[index]} < 10#${minimum[index]} )); then
+            printf "Error: %s\n" "procServ ${found[0]}.${found[1]}.${found[2]} at ${tool} is too old; ${PROCSERV_MIN_VERSION} or later is required." >&2
+            return 1
+        fi
+    done
+    return 0
 }
 
 # LOGROTATE_SEARCH_PATHS: the systemd user manager runs services with a minimal
@@ -2558,6 +2777,155 @@ function chdir_conforms_to_system_model {
     return 0
 }
 
+# Succeeds when the ACL of a file or directory, or its mode when no ACL tool
+# answers, grants an account one right: r, or x to pass through a directory. This
+# follows the rule of the kernel: the first entry that applies decides, the mask
+# limits named users and groups only, and a group that applies without the right
+# is not passed over for the others.
+function acl_grants {
+    local file="$1"
+    local uid="$2"
+    local gids=" $3 "
+    local right="$4"
+    local owner_uid="" owner_gid="" mode="" acl="" line=""
+    local tag="" id="" perm=""
+    local mask="${right}" owner_perm="" user_perm="" other_perm=""
+    local group_applies=0 group_grants=0
+    local offset=0 bit=4
+
+    [[ "${right}" == "x" ]] && offset=2 && bit=1
+    read -r owner_uid owner_gid mode < <(stat -Lc "%u %g %a" -- "${file}" 2>/dev/null) || return 1
+
+    acl=$(getfacl -ncpE -- "${file}" 2>/dev/null) || acl=""
+    if [[ -z "${acl}" ]]; then
+        mode=$((8#${mode}))
+        for line in user:6 group:3 other:0; do
+            perm="---"
+            (( mode & (bit << ${line#*:}) )) && perm="${right}${right}${right}"
+            acl+="${line%:*}::${perm}"$'\n'
+        done
+    fi
+    while IFS=: read -r tag id perm; do
+        [[ "${tag}" == "mask" ]] && mask="${perm:offset:1}"
+    done <<< "${acl}"
+    while IFS=: read -r tag id perm; do
+        perm="${perm:offset:1}"
+        case "${tag}:${id}" in
+            user:) owner_perm="${perm}" ;;
+            "user:${uid}") user_perm="${perm}" ;;
+            other:) other_perm="${perm}" ;;
+            group:*)
+                if [[ "${gids}" == *" ${id:-${owner_gid}} "* ]]; then
+                    group_applies=1
+                    [[ "${perm}" == "${right}" && "${mask}" == "${right}" ]] && group_grants=1
+                fi
+                ;;
+        esac
+    done <<< "${acl}"
+
+    if [[ "${owner_uid}" == "${uid}" ]]; then
+        [[ "${owner_perm}" == "${right}" ]]
+    elif [[ -n "${user_perm}" ]]; then
+        [[ "${user_perm}" == "${right}" && "${mask}" == "${right}" ]]
+    elif (( group_applies )); then
+        (( group_grants ))
+    else
+        [[ "${other_perm}" == "${right}" ]]
+    fi
+}
+
+# Succeeds when the permissions let a service account read a file. The path is
+# walked as the kernel does: every directory on it, and on the way to the target
+# of each link, must let the account pass, and the file itself must let it read.
+# The caller must be able to reach the file.
+function path_lets_read {
+    local pending="$1"
+    local account="$2"
+    local account_group="$3"
+    local uid="" gids="" name="" next="" target=""
+    local current="/"
+    local links=0
+
+    uid=$(id -u -- "${account}" 2>/dev/null) || return 1
+    gids="$(id -G -- "${account}" 2>/dev/null) $(getent group -- "${account_group}" | cut -d: -f3)"
+
+    [[ "${pending}" == /* ]] || pending="${PWD}/${pending}"
+    while [[ -n "${pending}" ]]; do
+        name="${pending%%/*}"
+        if [[ "${pending}" == */* ]]; then
+            pending="${pending#*/}"
+        else
+            pending=""
+        fi
+        [[ -n "${name}" && "${name}" != "." ]] || continue
+        acl_grants "${current}" "${uid}" "${gids}" x || return 1
+        if [[ "${name}" == ".." ]]; then
+            current="${current%/*}"
+            current="${current:-/}"
+            continue
+        fi
+        next="${current%/}/${name}"
+        if [[ -L "${next}" ]]; then
+            links=$((links + 1))
+            (( links <= 40 )) || return 1
+            target=$(readlink -- "${next}") || return 1
+            [[ "${target}" == /* ]] && current="/"
+            pending="${target}${pending:+/${pending}}"
+        else
+            current="${next}"
+        fi
+    done
+    acl_grants "${current}" "${uid}" "${gids}" r
+}
+
+# Succeeds when the user of the unit can read a file. Root tries it as that user;
+# a member of the operator group cannot, and reads the permissions instead.
+function unit_user_can_read {
+    local file="$1"
+    local group=""
+    local -a as_user=()
+
+    if [[ "${EXEC_MODE}" == "local" ]]; then
+        [[ -r "${file}" ]]
+        return
+    fi
+    if (( EUID == 0 )) && [[ -x "${RUNUSER_BIN}" ]]; then
+        as_user=("${RUNUSER_BIN}" -u "${TARGET_SYSTEM_USER}" -g "${TARGET_SYSTEM_GROUP}")
+        for group in $(id -Gn -- "${TARGET_SYSTEM_USER}" 2>/dev/null); do
+            as_user+=(-G "${group}")
+        done
+        "${as_user[@]}" -- /usr/bin/cat -- "${file}" >/dev/null 2>&1 </dev/null
+        return
+    fi
+    path_lets_read "${file}" "${TARGET_SYSTEM_USER}" "${TARGET_SYSTEM_GROUP}"
+}
+
+# Refuses a site.env for which launch-unit would refuse the start of every IOC:
+# one that is no regular file or that the user of the unit cannot read. A caller
+# who cannot reach or read it cannot check it and is told so; whether a start is
+# refused as well is then open.
+function check_site_env_access {
+    local file="$1"
+    local unit_user="${TARGET_SYSTEM_USER}"
+
+    [[ "${EXEC_MODE}" == "local" ]] && unit_user=$(id -un)
+    if [[ -L "${file}" && ! -e "${file}" ]]; then
+        printf "Error: Site environment file %s is a link, and %s cannot reach its target.\n" "${file}" "$(id -un)" >&2
+        [[ "${EXEC_MODE}" == "local" ]] || (( EUID == 0 )) || return 1
+    elif [[ ! -f "${file}" ]]; then
+        printf "Error: Site environment file %s is not a regular file.\n" "${file}" >&2
+    elif ! unit_user_can_read "${file}"; then
+        printf "Error: Site environment file %s cannot be read by %s, the user of the unit.\n" "${file}" "${unit_user}" >&2
+    elif [[ ! -r "${file}" ]]; then
+        printf "Error: %s cannot read the site environment file %s, so its grammar cannot be checked.\n" "$(id -un)" "${file}" >&2
+        return 1
+    else
+        return 0
+    fi
+    printf "  Hint: Every start of an IOC is refused while this file is in place.\n" >&2
+    return 1
+}
+
 function do_install {
     local source_target="${TARGET_ARG}"
     local source_conf="${source_target}"
@@ -2603,6 +2971,28 @@ function do_install {
     # file-direct invocations pass through the same regex guard before
     # any systemd unit name or filesystem path is constructed.
     validate_ioc_name "${IOC_NAME}" || exit 1
+
+    # Grammar-check the optional systemd site-wide environment file (ADR 0003). It is not
+    # a conf -- it carries EPICS environment variables, not the IOC_* keys -- so
+    # only the bounded parser must accept it; validate_conf's required-key check
+    # would reject a legitimate site file. The unit template layers it under
+    # %i.conf, so per-IOC keys still override it. IOC_ARGS is rejected there: it
+    # belongs to one IOC, and the container backend does not read site.env, so a
+    # site-wide value would reach the systemd IOCs only. This comes before the
+    # configuration, whose IOC_CMD may be looked up in the PATH of this file.
+    local site_env_file="${CONF_DIR}/site.env"
+    if [[ "${EXEC_MODE}" != "container" && ( -e "${site_env_file}" || -L "${site_env_file}" ) ]]; then
+        check_site_env_access "${site_env_file}" || exit 1
+        if ! read_conf_all "${site_env_file}" site_env_map "${site_env_file}"; then
+            printf "Error: Site environment file %s failed the grammar check.\n" "${site_env_file}" >&2
+            exit 1
+        fi
+        if [[ -v 'site_env_map[IOC_ARGS]' ]]; then
+            printf "Error: Site environment file %s sets IOC_ARGS; set IOC_ARGS in each IOC's configuration instead.\n" \
+                "${site_env_file}" >&2
+            exit 1
+        fi
+    fi
 
     if ! validate_conf "${source_conf}" install_conf; then
         exit 1
@@ -2715,6 +3105,14 @@ function do_install {
         exit 1
     fi
 
+    # The unit or service that this command writes names a procServ, so its
+    # version is checked before the first file changes. In system mode the unit
+    # names the one that setup chose.
+    if [[ "${EXEC_MODE}" != "system" ]]; then
+        resolve_procserv_tool
+        require_procserv_version "${PROCSERV_TOOL_PATH}" || exit 1
+    fi
+
     local original_port="${install_conf[IOC_PORT]:-}"
 
     local final_port
@@ -2734,26 +3132,6 @@ function do_install {
             printf "Error: No write permission to %s.\n" "${CONF_DIR}" >&2
         fi
         exit 1
-    fi
-
-    # Grammar-check the optional systemd site-wide environment file (ADR 0003). It is not
-    # a conf -- it carries EPICS environment variables, not the IOC_* keys -- so
-    # only the bounded parser must accept it; validate_conf's required-key check
-    # would reject a legitimate site file. The unit template layers it under
-    # %i.conf, so per-IOC keys still override it. IOC_ARGS is rejected there: it
-    # belongs to one IOC, and the container backend does not read site.env, so a
-    # site-wide value would reach the systemd IOCs only.
-    local site_env_file="${CONF_DIR}/site.env"
-    if [[ "${EXEC_MODE}" != "container" && -f "${site_env_file}" ]]; then
-        if ! read_conf_all "${site_env_file}" site_env_map "${site_env_file}"; then
-            printf "Error: Site environment file %s failed the grammar check.\n" "${site_env_file}" >&2
-            exit 1
-        fi
-        if [[ -v 'site_env_map[IOC_ARGS]' ]]; then
-            printf "Error: Site environment file %s sets IOC_ARGS; set IOC_ARGS in each IOC's configuration instead.\n" \
-                "${site_env_file}" >&2
-            exit 1
-        fi
     fi
 
     local target_conf="${CONF_DIR}/${IOC_NAME}.conf"

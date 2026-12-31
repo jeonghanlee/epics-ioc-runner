@@ -21,6 +21,7 @@ function environment_file_catalog {
     for check in regular-files-marker-arrives \
         conf-link-not-loaded conf-link-refusal-named conf-link-refusal-final \
         site-link-not-loaded site-link-refusal-named site-link-refusal-final \
+        site-link-install-refused site-link-install-names-file \
         runner-start-prints-reason cleanup; do
         rows+=("${step}|${SUITE_ID}.${step}.${check}|BEHAVIOR|real-path")
     done
@@ -99,7 +100,7 @@ function test_environment_file_boundary {
     local site_env="${CONF_DIR}/site.env"
     local secret="${WORKSPACE}/environment-file-root-only"
     local ready="false" clean="false" reason="false"
-    local output="" rc=0 started=0
+    local output="" rc=0 started=0 before="" named="false"
 
     print_divider
     _log "INFO" "STEP ${step}: Environment File Boundary of the System Unit"
@@ -136,6 +137,20 @@ function test_environment_file_boundary {
     _environment_file_stop
     _environment_file_write_conf
     _environment_file_linked_case "Linked site.env" "${site_env}" "${secret}"
+
+    # The same file ends an install by the member, which starts nothing.
+    _environment_file_stop
+    install -d -o root -g "${SYSTEM_GROUP}" -m 0750 "${WORKSPACE}/environment-file"
+    install -o root -g "${SYSTEM_GROUP}" -m 0640 "${WORKSPACE}/environment-file-regular" \
+        "${WORKSPACE}/environment-file/${ENVIRONMENT_FILE_IOC}.conf"
+    before="$(sha256sum < "${conf}")"
+    output=$(runuser -u "${ENVIRONMENT_FILE_MEMBER}" -- bash "${RUNNER_SCRIPT}" -f install \
+        "${WORKSPACE}/environment-file/${ENVIRONMENT_FILE_IOC}.conf" 2>&1 </dev/null) || rc=$?
+    [[ "$(sha256sum < "${conf}")" == "${before}" ]] || rc="${rc}, configuration written"
+    verify_state "1" "${rc}" "An install with the linked site.env is refused and writes no configuration"
+    rc=0
+    [[ "${output}" == *"${site_env} cannot be read by ${SYSTEM_USER}"* ]] && named="true"
+    verify_state "true" "${named}" "The refused install names site.env and the user who cannot read it"
 
     # The runner names the reason at once, to a member who cannot read the
     # journal, instead of waiting for a start that was refused.

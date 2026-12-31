@@ -13,7 +13,10 @@ and operation are covered in the [operations guide](USER_GUIDE.md).
   configuration and exits with a package-installation hint if one is missing.
 * Bash 4.3+ (the runner relies on `local -n` namerefs, introduced in Bash 4.3). Debian 8+, Ubuntu 14.04+, and RHEL/Rocky/AlmaLinux 8+ qualify; RHEL 7 / CentOS 7 ship Bash 4.2 and are not supported.
 * Basic build tools installed (`gcc`, `g++`, `make`, `git`).
-* Core utilities (`procServ` and `con`) compiled and installed system-wide.
+* Core utilities (`procServ` 2.8.0 or later and `con`) compiled and installed
+  system-wide. `procServ --version` prints the version. The EPEL package for
+  Rocky Linux 8 is 2.7.0, which setup refuses;
+  [procServ-env](https://github.com/jeonghanlee/procServ-env) builds a later one.
 * `util-linux` installed with `/usr/sbin/runuser` for system `inspect` identity switching.
 * On a host with active SELinux, executable `/usr/sbin/restorecon` and
   `/usr/sbin/matchpathcon`. Hosts without active SELinux do not require these
@@ -253,7 +256,10 @@ A missing backend tool exits 1 before infrastructure changes.
 
 Full setup resolves procServ before changing accounts or configuration.
 When no candidate is executable, it lists the searched paths, recommends
-installing procServ or setting `IOC_RUNNER_PROCSERV_PATH`, and exits 1.
+installing procServ or setting `IOC_RUNNER_PROCSERV_PATH`, and exits 1. The
+CLI-only and container forms go on without a procServ. When one is found, each
+form exits 1 before infrastructure changes if `procServ --version` shows a
+version before 2.8.0 or no version.
 
 During deployment, `STEP` banners identify the account, configuration,
 supervisor, logging, and CLI stages that apply to the selected mode.
@@ -416,6 +422,8 @@ through a setuid program such as `sudo`, or through file capabilities of an
 executable. An IOC that needs real-time priority gets it from `LimitRTPRIO=` in
 a drop-in.
 
+
+Check that `procServ --version` shows 2.8.0 or later before you run the block.
 
 ```bash
 PROCSERV_BIN=$(command -v procServ)

@@ -344,7 +344,7 @@ The shared `lib/test-environment-file-boundary.bash` creates an account of the
 `ioc` group, which replaces the configuration of an IOC, and then `site.env`,
 with a symbolic link to a file that only root can read, and starts the unit
 through the sudo delegation. A host that already has the account, the
-configuration or a `site.env` closes the step as SKIP. These 10 checks are:
+configuration or a `site.env` closes the step as SKIP. These 12 checks are:
 
 - `system-lifecycle.S38.fixture-ready` | `PREREQUISITE` | `direct-inspection` | The new account of the `ioc` group cannot read the root-only file.
 - `system-lifecycle.S38.regular-files-marker-arrives` | `BEHAVIOR` | `real-path` | A variable of a regular configuration is in the environment of procServ.
@@ -354,6 +354,8 @@ configuration or a `site.env` closes the step as SKIP. These 10 checks are:
 - `system-lifecycle.S38.site-link-not-loaded` | `BEHAVIOR` | `real-path` | With a linked `site.env`, no variable of the root-only file is loaded.
 - `system-lifecycle.S38.site-link-refusal-named` | `BEHAVIOR` | `real-path` | The journal names the linked `site.env` and none of its content.
 - `system-lifecycle.S38.site-link-refusal-final` | `BEHAVIOR` | `real-path` | The unit ends as `failed` with status 186 and is not restarted.
+- `system-lifecycle.S38.site-link-install-refused` | `BEHAVIOR` | `real-path` | `install` by the member with the linked `site.env` exits 1 and leaves the installed configuration unchanged.
+- `system-lifecycle.S38.site-link-install-names-file` | `BEHAVIOR` | `real-path` | That error names `site.env` and the user of the unit, who cannot read it.
 - `system-lifecycle.S38.runner-start-prints-reason` | `BEHAVIOR` | `real-path` | `start` by a member exits 1 within 10 seconds and prints the refused file and line.
 - `system-lifecycle.S38.cleanup` | `BEHAVIOR` | `real-path` | The step leaves no configuration, link, account or active unit.
 

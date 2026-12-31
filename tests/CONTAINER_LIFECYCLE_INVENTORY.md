@@ -77,6 +77,7 @@ selected shipped runner. No row uses `hand-built-reproduction`.
 | S03 | `container-lifecycle.S03.generate-exits-zero` | `BEHAVIOR` | `real-path` | `generate` exits zero against the IOC directory. |
 | S03 | `container-lifecycle.S03.generated-conf-created` | `BEHAVIOR` | `real-path` | The configuration artifact is created. |
 | S03 | `container-lifecycle.S03.generated-conf-uses-service-identity` | `BEHAVIOR` | `real-path` | The generated configuration carries the service user and group. |
+| S04 | `container-lifecycle.S04.old-procserv-refused` | `BEHAVIOR` | `real-path` | `install` with a procServ that names 2.7.0 exits 1, names it and the minimum, and writes neither configuration nor service. |
 | S04 | `container-lifecycle.S04.install-exits-zero` | `BEHAVIOR` | `real-path` | `install` exits zero. |
 | S04 | `container-lifecycle.S04.installed-conf-deployed` | `BEHAVIOR` | `real-path` | The configuration is deployed to the configuration directory. |
 | S04 | `container-lifecycle.S04.service-run-script-rendered` | `BEHAVIOR` | `real-path` | The s6 `run` script is rendered and executable. |

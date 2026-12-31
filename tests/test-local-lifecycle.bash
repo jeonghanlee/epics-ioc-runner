@@ -2217,10 +2217,15 @@ function test_local_install_path_resolution {
     local fallback_xdg_unit="${fallback_xdg_systemd}/epics-@.service"
     local fallback_xdg_rc=0
     local fallback_xdg_baked_log=""
+    local procserv_stub="${WORKSPACE}/procserv-version-stub"
 
     print_divider
     _log "INFO" "STEP ${step}: Local Install Path Resolution"
     print_sub_divider
+
+    # These installs start no IOC; the stand-in only answers --version.
+    printf '#!/bin/sh\necho "procServ Process Server 2.8.0"\n' > "${procserv_stub}"
+    chmod +x "${procserv_stub}"
 
     mkdir -p "${namespaced_dir}" "${namespaced_conf}" \
         "${namespaced_systemd}" "${namespaced_log}"
@@ -2234,7 +2239,7 @@ function test_local_install_path_resolution {
         IOC_RUNNER_LOCAL_CONF_DIR="${namespaced_conf}" \
         IOC_RUNNER_LOCAL_SYSTEMD_DIR="${namespaced_systemd}" \
         IOC_RUNNER_LOCAL_LOG_DIR="${namespaced_log}" \
-        IOC_RUNNER_PROCSERV_TOOL=/bin/true \
+        IOC_RUNNER_PROCSERV_TOOL="${procserv_stub}" \
             bash "${RUNNER_SCRIPT}" --local -f install . >/dev/null 2>&1
     ) || namespaced_install_rc=$?
     verify_state "0" "${namespaced_install_rc}" \
@@ -2273,7 +2278,7 @@ function test_local_install_path_resolution {
         IOC_RUNNER_LOCAL_SYSTEMD_DIR="${namespaced_fallback_systemd}" \
         IOC_RUNNER_LOCAL_RUN_DIR="${namespaced_fallback_run}" \
         IOC_RUNNER_LOCAL_LOG_DIR="${namespaced_fallback_log}" \
-        IOC_RUNNER_PROCSERV_TOOL=/bin/true \
+        IOC_RUNNER_PROCSERV_TOOL="${procserv_stub}" \
             bash "${RUNNER_SCRIPT}" --local -f install . >/dev/null 2>&1
     ) || precedence_install_rc=$?
     verify_state "0" "${precedence_install_rc}" \
@@ -2330,7 +2335,7 @@ function test_local_install_path_resolution {
             HOME="${fallback_unset_home}" \
             IOC_RUNNER_LOCAL_CONF_DIR="${fallback_unset_conf}" \
             IOC_RUNNER_LOCAL_SYSTEMD_DIR="${fallback_unset_systemd}" \
-            IOC_RUNNER_PROCSERV_TOOL=/bin/true \
+            IOC_RUNNER_PROCSERV_TOOL="${procserv_stub}" \
             bash "${RUNNER_SCRIPT}" --local -f install . >/dev/null 2>&1
     ) || fallback_unset_rc=$?
     if [[ ${fallback_unset_rc} -eq 0 && -f "${fallback_unset_unit}" ]]; then
@@ -2355,7 +2360,7 @@ function test_local_install_path_resolution {
             XDG_STATE_HOME="${fallback_xdg_state}" \
             IOC_RUNNER_LOCAL_CONF_DIR="${fallback_xdg_conf}" \
             IOC_RUNNER_LOCAL_SYSTEMD_DIR="${fallback_xdg_systemd}" \
-            IOC_RUNNER_PROCSERV_TOOL=/bin/true \
+            IOC_RUNNER_PROCSERV_TOOL="${procserv_stub}" \
             bash "${RUNNER_SCRIPT}" --local -f install . >/dev/null 2>&1
     ) || fallback_xdg_rc=$?
     if [[ ${fallback_xdg_rc} -eq 0 && -f "${fallback_xdg_unit}" ]]; then

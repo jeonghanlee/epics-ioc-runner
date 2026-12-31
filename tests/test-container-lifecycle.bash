@@ -59,6 +59,7 @@ declare -g -a CONTAINER_CATALOG_ROWS=(
     "S04|container-lifecycle.S04.identity.combined.exit-one|BEHAVIOR|real-path"
     "S04|container-lifecycle.S04.identity.combined.diagnostic|BEHAVIOR|real-path"
     "S04|container-lifecycle.S04.identity.combined.not-deployed|BEHAVIOR|real-path"
+    "S04|container-lifecycle.S04.old-procserv-refused|BEHAVIOR|real-path"
     "S04|container-lifecycle.S04.install-exits-zero|BEHAVIOR|real-path"
     "S04|container-lifecycle.S04.installed-conf-deployed|BEHAVIOR|real-path"
     "S04|container-lifecycle.S04.service-run-script-rendered|BEHAVIOR|real-path"
@@ -538,7 +539,8 @@ function test_install {
     local supervised="false"
     local identity_case bad_conf output diagnostic expected_message
     local absent=''
-
+    local old_procserv="${WORKSPACE}/old-procserv"
+    local refused="false"
 
     print_divider
     _log "INFO" "STEP ${step}: Test Install Command"
@@ -577,6 +579,16 @@ function test_install {
         [[ ! -e "${CONF_DIR}/${IOC_NAME}.conf" && ! -e "${SERVICE_DIR}" ]] && absent=true
         verify_state true "${absent}" "Container ${identity_case} mismatch performs no deployment"
     done
+
+    # The version is checked before the configuration and the service are written.
+    printf '#!/bin/sh\necho "procServ Process Server 2.7.0"\n' > "${old_procserv}"
+    chmod 0755 "${old_procserv}"
+    exit_code=0
+    output=$(IOC_RUNNER_PROCSERV_TOOL="${old_procserv}" run_runner install "${CONF_FILE}" 2>&1) || exit_code=$?
+    [[ "${exit_code}" == "1" && "${output}" == *"2.7.0"*"2.8.0"* \
+        && ! -e "${CONF_DIR}/${IOC_NAME}.conf" && ! -e "${SERVICE_DIR}" ]] && refused="true"
+    verify_state "true" "${refused}" "A procServ before the minimum version is refused before any deployment"
+
     exit_code=0
     run_runner install "${CONF_FILE}" >/dev/null 2>&1 || exit_code=$?
     verify_state "0" "${exit_code}" "install exits zero"

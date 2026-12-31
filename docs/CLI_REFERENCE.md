@@ -134,11 +134,19 @@ Configuration validation collects field errors and prints
 `Validation failed with <count> error(s). Installation aborted.`; it does not
 stop at the first invalid field.
 
-1. The IOC name matches the name rule, and the configuration sets `IOC_USER`,
-   `IOC_GROUP`, `IOC_CHDIR`, and `IOC_CMD` with no illegal characters. These
-   keys, `IOC_PORT`, and `IOC_ARGS` when set accept only ASCII letters,
-   digits, spaces, `_`, `.`, `/`, `:`, and `-`, so `IOC_ARGS` cannot contain
-   a quote character inside its outer pair of quotes.
+1. The IOC name matches the name rule.
+2. System and Local modes: `site.env` in the configuration directory, when
+   present, is a regular file that the user of the unit can read. The caller
+   reads it too: it passes the same grammar check as a configuration and does
+   not set `IOC_ARGS`, which belongs in each IOC's configuration. When it is a
+   link whose target the caller cannot reach, the runner refuses, because it
+   cannot tell a missing target from a closed one. In System mode root can
+   install then. In Local mode replace the link with a file that you can read.
+   Container mode neither reads nor validates this file.
+3. The configuration sets `IOC_USER`, `IOC_GROUP`, `IOC_CHDIR`, and `IOC_CMD`
+   with no illegal characters. These keys, `IOC_PORT`, and `IOC_ARGS` when set
+   accept only ASCII letters, digits, spaces, `_`, `.`, `/`, `:`, and `-`, so
+   `IOC_ARGS` cannot contain a quote character inside its outer pair of quotes.
    `IOC_USER` and `IOC_GROUP` must be `ioc-srv` and `ioc` in system and
    container mode, and the invoking user and primary group in local mode; a
    configuration generated for another mode fails validation. The aggregate
@@ -147,29 +155,34 @@ stop at the first invalid field.
    be an absolute, existing, traversable, writable directory. It prints
    Config, Found, Required, and Regenerate lines. Other identity failures
    produce individual field errors.
-2. System and container mode: `IOC_CHDIR` has no `..` component. When
+4. System and container mode: `IOC_CHDIR` has no `..` component. When
    `IOC_CHDIR` is not writable by the service account through a `2775` tree
    group-owned by `ioc`, the runner prints a warning and asks `Proceed anyway?
    [y/N]`; `-f` answers yes. Refusal or closed input aborts with exit 1.
-3. System mode: the template `/etc/systemd/system/epics-@.service` exists.
-4. The service is not `active`, `activating`, or `deactivating`; stop it first.
-5. `IOC_PORT`, when set, is the standard socket
+5. System mode: the template `/etc/systemd/system/epics-@.service` exists.
+6. The service is not `active`, `activating`, or `deactivating`; stop it first.
+7. Local and container mode: `procServ --version` shows 2.8.0 or later. An
+   earlier version, and one that cannot be read, are refused. In system mode
+   `install` does not check the version: the installed unit names the procServ.
+8. `IOC_PORT`, when set, is the standard socket
    `unix:<user>:<group>:0660:<run_dir>/<name>/control`. System and container
    mode reject any other value; local mode replaces it with a warning. When
    `IOC_PORT` is absent, the runner adds the standard value.
-6. The configuration directory exists and is writable. System and container
+9. The configuration directory exists and is writable. System and container
    mode require an administrator-created directory; local mode creates it.
-7. System and Local modes: `site.env` in the configuration directory, when
-   present, passes the same grammar check as a configuration and does not set
-   `IOC_ARGS`, which belongs in each IOC's configuration. Container mode
-   neither reads nor validates this file.
-8. An existing `<name>.conf` is overwritten only after `Do you want to
-   overwrite it? [y/N]`; `-f` answers yes. Refusal or closed input aborts
-   with exit 1 before replacing the configuration or shared local assets.
+10. An existing `<name>.conf` is overwritten only after `Do you want to
+    overwrite it? [y/N]`; `-f` answers yes. Refusal or closed input aborts
+    with exit 1 before replacing the configuration or shared local assets.
 
 An invalid or missing `IOC_CHDIR` is a validation error. `IOC_CMD` must be
 one executable name or path without whitespace: `launch-unit` passes it as one
-argument. Put the arguments of `IOC_CMD` in the optional `IOC_ARGS` key.
+argument. A name without a slash is looked up in the `PATH` that the IOC gets,
+not in the one of the caller: the value of the configuration, else of
+`site.env`, else of the unit with its drop-ins, else of the service manager. In
+container mode, and when the settings of the unit do not show its `PATH`, the
+`PATH` of the caller is searched instead, and a refusal says so. Then write the
+absolute path of the command in `IOC_CMD`. A file of `IOC_CHDIR` needs its path,
+such as `./st.cmd`. Put the arguments of `IOC_CMD` in the optional `IOC_ARGS` key.
 `launch-unit`, which the unit templates start, splits `IOC_ARGS` at
 whitespace into separate arguments, and an absent `IOC_ARGS` adds none. The
 container `run` script passes the same words. An argument cannot contain

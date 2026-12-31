@@ -14,7 +14,8 @@ connects to consoles, and reports startup results.
 
 Start with the [installation guide](docs/INSTALL.md) for system or container
 setup, or the [local guide](docs/USER_GUIDE_LOCAL.md) for a user installation.
-The runner requires Bash 4.3+, procServ, and the selected service manager.
+The runner requires Bash 4.3+, procServ 2.8.0 or later, and the selected service
+manager.
 Console access uses [con](https://github.com/jeonghanlee/con), with `socat`
 as a fallback; see the [console requirements and production limitation](docs/CLI_REFERENCE.md#comparison-of-attach-and-monitor).
 The [procServ-env project](https://github.com/jeonghanlee/procServ-env)

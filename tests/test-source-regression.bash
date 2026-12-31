@@ -74,6 +74,7 @@ declare -g -a SOURCE_CHECK_IDS=(
     "${SUITE_ID}.S15.setup-log-dir-override-declaration"
     "${SUITE_ID}.S15.runner-log-dir-default"
     "${SUITE_ID}.S15.log-dir-defaults-agree"
+    "${SUITE_ID}.S15.procserv-minimums-agree"
     "${SUITE_ID}.S16.templates.extracted"
     "${SUITE_ID}.S16.templates.must-agree"
     "${SUITE_ID}.S16.restart-directives.present"
@@ -161,6 +162,8 @@ declare -g -a SOURCE_CHECK_IDS=(
     "${SUITE_ID}.S22.conf-files.link-target-unchanged"
     "${SUITE_ID}.S22.conf-files.readable-not-writable"
     "${SUITE_ID}.S22.conf-files.not-owned-by-service-account"
+    "${SUITE_ID}.S22.old-procserv.refused-with-both-versions"
+    "${SUITE_ID}.S22.old-procserv.targets-unchanged"
     "${SUITE_ID}.S23.absent-parent.setup-exits-zero"
     "${SUITE_ID}.S23.absent-parent.runner-deployed"
     "${SUITE_ID}.S23.default.parent-unchanged"
@@ -1105,6 +1108,11 @@ function test_system_identity_contract {
     verify_state "${runner_contract_def[LOG_DIR]:-runner-unset}" \
         "${setup_contract_def[LOG_DIR]:-setup-unset}" \
         "${SUITE_ID}.S15.log-dir-defaults-agree"
+
+    # Both scripts refuse a procServ before the same version.
+    verify_state "$(grep -E "^declare -g PROCSERV_MIN_VERSION=\"[0-9.]+\"$" <<< "${runner_source}" || printf runner-unset)" \
+        "$(grep -E "^declare -g PROCSERV_MIN_VERSION=\"[0-9.]+\"$" <<< "${setup_source}" || printf setup-unset)" \
+        "${SUITE_ID}.S15.procserv-minimums-agree"
 }
 
 # Extracts the procServ unit-template heredoc through the invoking-user
@@ -2021,6 +2029,9 @@ function test_setup_path_type_expectations {
     local reject_context_output=""
     local reject_context_rc=0
     local conf_files_state=""
+    local old_procserv_output=""
+    local old_procserv_rc=0
+    local old_procserv_state="false"
     local policy_paths_processed="false"
     local sentinel_state=""
     local check_id=""
@@ -2049,6 +2060,8 @@ function test_setup_path_type_expectations {
         "${SUITE_ID}.S22.conf-files.link-target-unchanged"
         "${SUITE_ID}.S22.conf-files.readable-not-writable"
         "${SUITE_ID}.S22.conf-files.not-owned-by-service-account"
+        "${SUITE_ID}.S22.old-procserv.refused-with-both-versions"
+        "${SUITE_ID}.S22.old-procserv.targets-unchanged"
     )
 
     print_divider
@@ -2199,6 +2212,23 @@ function test_setup_path_type_expectations {
         "${SUITE_ID}.S22.conf-files.readable-not-writable"
     verify_output_contains "${conf_files_state}" "owned-by-service-account 0" \
         "${SUITE_ID}.S22.conf-files.not-owned-by-service-account"
+
+    # A procServ before the minimum version ends each form of setup in its preflight.
+    old_procserv_output=$(unshare --mount --propagation private -- \
+        /bin/bash -p "${helper}" "${REPO_TOP}" "${work}/old-procserv" old-procserv \
+        "${INVOKING_USER}" 2>&1) || old_procserv_rc=$?
+    if [[ "${old_procserv_rc}" == "1" &&
+          "$(grep -c "procServ 2.7.0 at .*2.8.0 or later is required\." <<< "${old_procserv_output}")" == "3" ]]; then
+        old_procserv_state="true"
+    fi
+    verify_state "true" "${old_procserv_state}" \
+        "${SUITE_ID}.S22.old-procserv.refused-with-both-versions"
+    sentinel_state="$(<"${work}/old-procserv/mounts/sudoers.d/10-epics-ioc")|$(<"${work}/old-procserv/mounts/logrotate.d/procserv")"
+    if [[ -n "$(find "${work}/old-procserv/mounts/systemd" "${work}/old-procserv/targets" -mindepth 1 -print -quit)" ]]; then
+        sentinel_state+="|files written"
+    fi
+    verify_state "sudoers-sentinel|logrotate-sentinel" "${sentinel_state}" \
+        "${SUITE_ID}.S22.old-procserv.targets-unchanged"
 
     case "${work}" in
         /tmp/ioc-runner-setup-type.*) rm -rf -- "${work}" ;;

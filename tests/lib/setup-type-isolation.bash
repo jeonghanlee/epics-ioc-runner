@@ -41,7 +41,7 @@ if ! id -u "${INVOKING_USER}" >/dev/null 2>&1; then
     die "the invoking user is not resolvable"
 fi
 case "${FIXTURE_MODE}" in
-    impostor|valid|selinux-valid|selinux-missing-restorecon|selinux-missing-matchpathcon|selinux-reject-context|conf-files) ;;
+    impostor|valid|selinux-valid|selinux-missing-restorecon|selinux-missing-matchpathcon|selinux-reject-context|conf-files|old-procserv) ;;
     *) die "unsupported fixture mode" ;;
 esac
 if [[ /proc/self/ns/mnt -ef /proc/1/ns/mnt ]]; then
@@ -84,7 +84,11 @@ fi
 
 mkdir -p "${CONF_MOUNT}" "${SUDOERS_MOUNT}" "${SYSTEMD_MOUNT}" \
     "${LOGROTATE_MOUNT}" "${TARGET_DIR}" "${FAKE_DIR}"
-printf '#!/bin/sh\nexit 0\n' > "${FAKE_PROCSERV}"
+procserv_version="2.8.0"
+if [[ "${FIXTURE_MODE}" == "old-procserv" ]]; then
+    procserv_version="2.7.0"
+fi
+printf '#!/bin/sh\necho "procServ Process Server %s"\n' "${procserv_version}" > "${FAKE_PROCSERV}"
 printf '#!/bin/sh\nexit 0\n' > "${FAKE_SYSTEMCTL}"
 chmod 0755 "${FAKE_PROCSERV}" "${FAKE_SYSTEMCTL}"
 
@@ -127,7 +131,7 @@ if [[ "${FIXTURE_MODE}" == "impostor" ]]; then
     mkdir "${COMPLETION_DEST}"
 fi
 case "${FIXTURE_MODE}" in
-    selinux-missing-restorecon|selinux-missing-matchpathcon)
+    selinux-missing-restorecon|selinux-missing-matchpathcon|old-procserv)
         printf 'sudoers-sentinel\n' > "${SUDOERS_MOUNT}/10-epics-ioc"
         printf 'logrotate-sentinel\n' > "${LOGROTATE_MOUNT}/procserv"
         ;;
@@ -180,7 +184,17 @@ if [[ "${FIXTURE_MODE}" == "selinux-reject-context" ]]; then
     matchpathcon_result=1
 fi
 
-env -i \
+# Every form of setup must refuse an old procServ. The container form asks for
+# the s6 tools first, which a host of this suite need not have.
+if [[ "${FIXTURE_MODE}" == "old-procserv" ]]; then
+    for required_tool in s6-svscan s6-supervise s6-svc s6-svstat s6-svscanctl s6-setuidgid; do
+        printf '#!/bin/sh\nexit 0\n' > "${FAKE_DIR}/${required_tool}"
+        chmod 0755 "${FAKE_DIR}/${required_tool}"
+    done
+fi
+
+function run_setup {
+    env -i \
     PATH="${setup_path}" \
     SUDO_USER="${INVOKING_USER}" \
     IOC_RUNNER_SELINUX_TOOL_LOG="${SELINUX_TOOL_LOG}" \
@@ -191,7 +205,19 @@ env -i \
     IOC_RUNNER_BASH_COMP_DEST="${COMPLETION_DEST}" \
     IOC_RUNNER_BACKUP_DIR="${BACKUP_DIR}" \
     IOC_RUNNER_SYSTEM_LOG_DIR="${LOG_DIR}" \
-    /bin/bash -p "${SETUP_SCRIPT}" --full
+    /bin/bash -p "${SETUP_SCRIPT}" "$@"
+}
+
+if [[ "${FIXTURE_MODE}" == "old-procserv" ]]; then
+    old_procserv_result=1
+    for setup_form in --full --container ""; do
+        setup_rc=0
+        run_setup ${setup_form:+"${setup_form}"} || setup_rc=$?
+        [[ "${setup_rc}" == "1" ]] || old_procserv_result=2
+    done
+    exit "${old_procserv_result}"
+fi
+run_setup --full
 
 if [[ "${FIXTURE_MODE}" == "conf-files" ]]; then
     link_target_after="$(stat -c '%U:%G %a' "${WORK_DIR}/root-only") $(getfacl -cp "${WORK_DIR}/root-only") $(sha256sum < "${WORK_DIR}/root-only")"
