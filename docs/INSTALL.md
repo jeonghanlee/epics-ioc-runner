@@ -125,6 +125,25 @@ configuration has mode `0640`, so an IOC cannot change the configurations. In a
 container that an earlier release set up, run the command above as root, or
 rebuild the image; see [container-mode paths](PERMISSION_MODEL.md#container-mode-paths).
 
+A directory mounted over `/etc/procServ.d` replaces the directory of the image
+and keeps the owner and modes of its source, so an IOC may be able to change the
+configurations. For a writable mount, make the source tree of the installed
+release available in the started container and run its setup as root, with
+`<source_dir>` as the path of the tree. Run it again after a file is added or
+replaced on the host.
+```bash
+git config --global --add safe.directory <source_dir>
+/bin/bash -p <source_dir>/bin/setup-system-infra.bash --container
+```
+
+Setup changes the source of the mount as well: the directory and each
+configuration get owner `root` and the group ID that `ioc` has in the image. It
+names each entry that it leaves as it is, such as a link, and an IOC may be able
+to change what that entry names. On the host, replace each with a new copy of
+the file, which has one link, or remove it, and run setup again. A read-only
+mount needs no setup, because an IOC cannot change it; `ioc-srv` must be able
+to read its files.
+
 The container entrypoint must create `/run/s6-procserv` (a runtime that mounts
 `/run` as tmpfs discards the build-time directory) and run
 `s6-svscan /run/s6-procserv` as PID 1; `ioc-runner --container <command>` then
