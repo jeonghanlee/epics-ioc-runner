@@ -931,7 +931,7 @@ function test_start {
     # M6 (#154): the log verb reads the same effective file the service writes.
     local log_output marker_ok="false"
     log_output=$(bash "${RUNNER_SCRIPT}" log "${IOC_NAME}" 2>&1 || true)
-    printf "%s" "${log_output}" | grep -q "All initialization complete" && marker_ok="true"
+    grep -q "All initialization complete" <<< "${log_output}" && marker_ok="true"
     verify_state "true" "${marker_ok}" "log command shows the readiness marker"
 }
 
@@ -945,7 +945,7 @@ function test_status {
     output=$(bash "${RUNNER_SCRIPT}" status "${IOC_NAME}" 2>&1 || true)
 
     local active_in_output="false"
-    if printf "%s" "${output}" | grep -q "Active: active"; then active_in_output="true"; fi
+    if grep -q "Active: active" <<< "${output}"; then active_in_output="true"; fi
     verify_state "true" "${active_in_output}" "Status output shows 'Active: active'"
 }
 
@@ -961,7 +961,7 @@ function test_view {
     local conf_in_output="false"
     # The error path echoes the IOC name too; only a conf-content token
     # proves the configuration actually rendered (M8/#111).
-    if printf "%s" "${output}" | grep -q "IOC_CMD="; then conf_in_output="true"; fi
+    if grep -q "IOC_CMD=" <<< "${output}"; then conf_in_output="true"; fi
     verify_state "true" "${conf_in_output}" "View output renders the configuration (IOC_CMD=)"
 }
 
@@ -1021,8 +1021,8 @@ function test_socket_list {
     local ioc_in_output="false"
     local uds_in_output="false"
 
-    if printf "%s" "${output}" | grep -q "${IOC_NAME}";  then ioc_in_output="true"; fi
-    if printf "%s" "${output}" | grep -q "${UDS_PATH}";  then uds_in_output="true"; fi
+    if grep -q "${IOC_NAME}" <<< "${output}";  then ioc_in_output="true"; fi
+    if grep -q "${UDS_PATH}" <<< "${output}";  then uds_in_output="true"; fi
 
     verify_state "true" "${ioc_in_output}"      "IOC name appears in list output"
     verify_state "true" "${uds_in_output}"      "UDS socket path appears in list output"
@@ -1033,9 +1033,9 @@ function test_socket_list {
     local pid_in_output="false"
     local cpu_in_output="false"
     local mem_in_output="false"
-    if printf "%s" "${output_v}" | grep -q "PID";   then pid_in_output="true"; fi
-    if printf "%s" "${output_v}" | grep -q "CPU";   then cpu_in_output="true"; fi
-    if printf "%s" "${output_v}" | grep -q "MEM";   then mem_in_output="true"; fi
+    if grep -q "PID" <<< "${output_v}";   then pid_in_output="true"; fi
+    if grep -q "CPU" <<< "${output_v}";   then cpu_in_output="true"; fi
+    if grep -q "MEM" <<< "${output_v}";   then mem_in_output="true"; fi
 
     verify_state "true" "${pid_in_output}" "List -v output contains PID column"
     verify_state "true" "${cpu_in_output}" "List -v output contains CPU column"
@@ -1048,9 +1048,9 @@ function test_socket_list {
     local sq_in_output="false"
     local perm_in_output="false"
 
-    if printf "%s" "${output_vv}" | grep -q "RQ"; then recv_in_output="true"; fi
-    if printf "%s" "${output_vv}" | grep -q "SQ"; then sq_in_output="true"; fi
-    if printf "%s" "${output_vv}" | grep -q "PERM";   then perm_in_output="true"; fi
+    if grep -q "RQ" <<< "${output_vv}"; then recv_in_output="true"; fi
+    if grep -q "SQ" <<< "${output_vv}"; then sq_in_output="true"; fi
+    if grep -q "PERM" <<< "${output_vv}";   then perm_in_output="true"; fi
 
     verify_state "true" "${recv_in_output}" "List -vv output contains Recv-Q column"
     verify_state "true" "${sq_in_output}" "List -vv output contains Send-Q column"
@@ -1178,7 +1178,7 @@ function test_inspect_and_multiple_connections {
     inspect_out=$(bash "${RUNNER_SCRIPT}" inspect "${IOC_NAME}" 2>&1 || true)
 
     local server_pid_detected="false"
-    if printf "%s" "${inspect_out}" | grep -q "Server Process Context"; then
+    if grep -q "Server Process Context" <<< "${inspect_out}"; then
         server_pid_detected="true"
     fi
 
@@ -1190,10 +1190,10 @@ function test_inspect_and_multiple_connections {
     local has_target_sock="false"
     local has_systemd_noise="false"
 
-    if printf "%s" "${inspect_out}" | grep -qF "${UDS_PATH}"; then
+    if grep -qF "${UDS_PATH}" <<< "${inspect_out}"; then
         has_target_sock="true"
     fi
-    if printf "%s" "${inspect_out}" | grep -qE "^systemd[[:space:]]+[0-9]+[[:space:]]+root[[:space:]]+.+/run/systemd/"; then
+    if grep -qE "^systemd[[:space:]]+[0-9]+[[:space:]]+root[[:space:]]+.+/run/systemd/" <<< "${inspect_out}"; then
         has_systemd_noise="true"
     fi
 
@@ -1234,7 +1234,7 @@ function test_monitor_isolation {
     log_out=$(journalctl -u "epics-@${IOC_NAME}.service" --since "5 seconds ago" || true)
 
     local input_blocked="true"
-    if printf "%s" "${log_out}" | grep -q "test_monitor_input_blocked"; then
+    if grep -q "test_monitor_input_blocked" <<< "${log_out}"; then
         input_blocked="false"
     fi
 
@@ -1286,7 +1286,7 @@ EOF
     if [[ "${rc}" == "0" ]]; then
         rc_ok="true"
     fi
-    if printf "%s" "${output}" | grep -q "failed to initialize"; then
+    if grep -q "failed to initialize" <<< "${output}"; then
         msg_ok="false"
     fi
     if grep -qF -- "${fixture}" "${log_file}"; then
@@ -1850,7 +1850,7 @@ EOF
     # M11/#67: a FATAL-subset token before iocInit is a hard failure (exit 1 with
     # the failed-to-initialize verdict), not the old active-IOC Warning.
     if [[ "${rc}" == "1" ]]; then rc_ok="true"; fi
-    if printf "%s" "${output}" | grep -q "failed to initialize"; then msg_ok="true"; fi
+    if grep -q "failed to initialize" <<< "${output}"; then msg_ok="true"; fi
     verify_state "true" "${rc_ok}" "Broken softIoc (FATAL pre-init) -> exit 1"
     verify_state "true" "${msg_ok}" "Broken softIoc -> failed-to-initialize verdict"
 
@@ -1896,8 +1896,8 @@ function test_detection_without_journal {
     # The whole point: ioc member (sudoers gate reachable) but no systemd-journal.
     local op_groups in_ioc="false" in_journal="false"
     op_groups=$(id -nG "${operator}" 2>/dev/null)
-    if printf "%s" "${op_groups}" | grep -qw "${SYSTEM_GROUP}"; then in_ioc="true"; fi
-    if printf "%s" "${op_groups}" | grep -qw "systemd-journal"; then in_journal="true"; fi
+    if grep -qw "${SYSTEM_GROUP}" <<< "${op_groups}"; then in_ioc="true"; fi
+    if grep -qw "systemd-journal" <<< "${op_groups}"; then in_journal="true"; fi
     verify_state "true" "${in_ioc}" "Operator is an ioc-group member (sudoers gate reachable)"
     verify_state "false" "${in_journal}" "Operator is NOT in systemd-journal"
 
@@ -2075,7 +2075,7 @@ EOF
     # post-restart scan window, so no crash verdict (failed-to-initialize) is raised
     # -- the marker-less clean restart yields only the readiness-timeout Warning.
     local false_positive="false"
-    if printf "%s" "${output}" | grep -q "failed to initialize"; then
+    if grep -q "failed to initialize" <<< "${output}"; then
         false_positive="true"
     fi
     verify_state "false" "${false_positive}" "No false crash verdict from rotated historical FATAL pattern"

@@ -1081,7 +1081,7 @@ function test_status {
     output=$(bash "${RUNNER_SCRIPT}" --local status "${IOC_NAME}" 2>&1 || true)
 
     local active_in_output="false"
-    if printf "%s" "${output}" | grep -q "Active: active"; then active_in_output="true"; fi
+    if grep -q "Active: active" <<< "${output}"; then active_in_output="true"; fi
     verify_state "true" "${active_in_output}" "Status output shows 'Active: active'"
 }
 
@@ -1097,7 +1097,7 @@ function test_view {
     local conf_in_output="false"
     # The error path echoes the IOC name too; only a conf-content token
     # proves the configuration actually rendered (M8/#111).
-    if printf "%s" "${output}" | grep -q "IOC_CMD="; then conf_in_output="true"; fi
+    if grep -q "IOC_CMD=" <<< "${output}"; then conf_in_output="true"; fi
     verify_state "true" "${conf_in_output}" "View output renders the configuration (IOC_CMD=)"
 }
 
@@ -1243,8 +1243,8 @@ function test_socket_list {
     local ioc_in_output="false"
     local uds_in_output="false"
 
-    if printf "%s" "${output}" | grep -q "${IOC_NAME}";  then ioc_in_output="true"; fi
-    if printf "%s" "${output}" | grep -q "${UDS_PATH}";  then uds_in_output="true"; fi
+    if grep -q "${IOC_NAME}" <<< "${output}";  then ioc_in_output="true"; fi
+    if grep -q "${UDS_PATH}" <<< "${output}";  then uds_in_output="true"; fi
 
     verify_state "true" "${ioc_in_output}"      "IOC name appears in list output"
     verify_state "true" "${uds_in_output}"      "UDS socket path appears in list output"
@@ -1255,9 +1255,9 @@ function test_socket_list {
     local pid_in_output="false"
     local cpu_in_output="false"
     local mem_in_output="false"
-    if printf "%s" "${output_v}" | grep -q "PID";   then pid_in_output="true"; fi
-    if printf "%s" "${output_v}" | grep -q "CPU";   then cpu_in_output="true"; fi
-    if printf "%s" "${output_v}" | grep -q "MEM";   then mem_in_output="true"; fi
+    if grep -q "PID" <<< "${output_v}";   then pid_in_output="true"; fi
+    if grep -q "CPU" <<< "${output_v}";   then cpu_in_output="true"; fi
+    if grep -q "MEM" <<< "${output_v}";   then mem_in_output="true"; fi
 
     verify_state "true" "${pid_in_output}" "List -v output contains PID column"
     verify_state "true" "${cpu_in_output}" "List -v output contains CPU column"
@@ -1270,9 +1270,9 @@ function test_socket_list {
     local sq_in_output="false"
     local perm_in_output="false"
 
-    if printf "%s" "${output_vv}" | grep -q "RQ"; then recv_in_output="true"; fi
-    if printf "%s" "${output_vv}" | grep -q "SQ"; then sq_in_output="true"; fi
-    if printf "%s" "${output_vv}" | grep -q "PERM";   then perm_in_output="true"; fi
+    if grep -q "RQ" <<< "${output_vv}"; then recv_in_output="true"; fi
+    if grep -q "SQ" <<< "${output_vv}"; then sq_in_output="true"; fi
+    if grep -q "PERM" <<< "${output_vv}";   then perm_in_output="true"; fi
 
     verify_state "true" "${recv_in_output}" "List -vv output contains Recv-Q column"
     verify_state "true" "${sq_in_output}" "List -vv output contains Send-Q column"
@@ -1350,7 +1350,7 @@ function test_console_attach {
     verify_state "true" "${con_ok}" "con utility is available"
 
     local socket_listening="false"
-    if ss -lx 2>/dev/null | grep -q "${UDS_PATH}"; then socket_listening="true"; fi
+    if grep -q "${UDS_PATH}" <<< "$(ss -lx 2>/dev/null)"; then socket_listening="true"; fi
     verify_state "true" "${socket_listening}" "UDS socket is in listening state"
     test_console_pty
 }
@@ -1456,7 +1456,7 @@ function test_monitor_isolation {
     log_out=$(journalctl --user -u "epics-@${IOC_NAME}.service" --since "5 seconds ago" || true)
 
     local input_blocked="true"
-    if printf "%s" "${log_out}" | grep -q "test_monitor_input_blocked"; then
+    if grep -q "test_monitor_input_blocked" <<< "${log_out}"; then
         input_blocked="false"
     fi
 
@@ -1507,7 +1507,7 @@ function _run_crash_probe {
     if [[ "${expected_kind}" == "fatal" ]]; then
         if [[ "${exit_code}" == "1" ]]; then rc_ok="true"; fi
         verify_state "true" "${rc_ok}" "${assertion_name}: exit 1"
-        if printf "%s" "${output}" | grep -q "failed to initialize"; then msg_ok="true"; fi
+        if grep -q "failed to initialize" <<< "${output}"; then msg_ok="true"; fi
         verify_state "true" "${msg_ok}" "${assertion_name}: failed-to-initialize verdict"
     elif [[ "${expected_kind}" == "crashloop" ]]; then
         # M8/#52: a SILENT pre-iocInit crash loop (the child killed by signal,
@@ -1515,7 +1515,7 @@ function _run_crash_probe {
         # path, not a fatal-subset token -> exit 1 with the crash-looping verdict.
         if [[ "${exit_code}" == "1" ]]; then rc_ok="true"; fi
         verify_state "true" "${rc_ok}" "${assertion_name}: exit 1"
-        if printf "%s" "${output}" | grep -q "crash-looping"; then msg_ok="true"; fi
+        if grep -q "crash-looping" <<< "${output}"; then msg_ok="true"; fi
         verify_state "true" "${msg_ok}" "${assertion_name}: crash-looping verdict"
     elif [[ "${expected_kind}" == "markerless" ]]; then
         if [[ "${exit_code}" == "0" ]]; then rc_ok="true"; fi
@@ -1528,7 +1528,7 @@ function _run_crash_probe {
     else
         if [[ "${exit_code}" == "0" ]]; then rc_ok="true"; fi
         verify_state "true" "${rc_ok}" "${assertion_name}: exit 0 (healthy)"
-        if printf "%s" "${output}" | grep -q "successfully started"; then msg_ok="true"; fi
+        if grep -q "successfully started" <<< "${output}"; then msg_ok="true"; fi
         verify_state "true" "${msg_ok}" "${assertion_name}: success verdict"
     fi
 }
@@ -1611,13 +1611,13 @@ function _probe_runtime_extra_gate {
 
     local extra_warned="false"
     local chronic="false"
-    printf "%s" "${output}" | grep -q "CRASH_LOG_PATTERNS_EXTRA" && extra_warned="true"
-    printf "%s" "${output}" | grep -q "matching an error pattern" && chronic="true"
+    grep -q "CRASH_LOG_PATTERNS_EXTRA" <<< "${output}" && extra_warned="true"
+    grep -q "matching an error pattern" <<< "${output}" && chronic="true"
 
     case "${disposition}" in
         rejected)
             local reason_ok="false"
-            printf "%s" "${output}" | grep -qF "${expected_reason}" && reason_ok="true"
+            grep -qF "${expected_reason}" <<< "${output}" && reason_ok="true"
             verify_state "true" "${reason_ok}" "${assertion_name}: warning names the reason"
             verify_state "false" "${chronic}" "${assertion_name}: no post-initialization error warning"
             ;;
@@ -2414,7 +2414,7 @@ EOF
     out=$(bash "${RUNNER_SCRIPT}" --local install "${conf}" 2>&1)
     a="false"; [[ -f "${tpl}" ]] && a="true"
     verify_state "true" "${a}" "T2: absent template deployed"
-    a="false"; printf '%s\n' "${out}" | grep -q "Deployed user-level systemd template" && a="true"
+    a="false"; grep -q "Deployed user-level systemd template" <<< "${out}" && a="true"
     verify_state "true" "${a}" "T2: deploy message emitted"
 
     # T3: identical -> keep untouched, no backup, no update message. The 'y'
@@ -2426,7 +2426,7 @@ EOF
     verify_state "${h1}" "${h2}" "T3: identical template kept unchanged"
     a="true"; ls "${tpl}".bak.* >/dev/null 2>&1 && a="false"
     verify_state "true" "${a}" "T3: identical install made no backup"
-    a="true"; printf '%s\n' "${out}" | grep -qE "Updated user-level|Backed up" && a="false"
+    a="true"; grep -qE "Updated user-level|Backed up" <<< "${out}" && a="false"
     verify_state "true" "${a}" "T3: identical install emitted no update message"
 
     # T4: different + non-interactive + no --force -> keep, report, no overwrite.
@@ -2435,7 +2435,7 @@ EOF
     out=$(printf 'y\n' | bash "${RUNNER_SCRIPT}" --local install "${conf}" 2>&1)
     h2=$(sha256sum "${tpl}" | cut -d' ' -f1)
     verify_state "${ht}" "${h2}" "T4: differing template kept non-interactively"
-    a="false"; printf '%s\n' "${out}" | grep -qi "keeping the existing" && a="true"
+    a="false"; grep -qi "keeping the existing" <<< "${out}" && a="true"
     verify_state "true" "${a}" "T4: keep message emitted"
 
     # T5: different + --force -> update + backup.
@@ -2569,7 +2569,7 @@ function test_post_init_error_marker {
         'system "echo polls sent replies errors  OID name"') || rc=$?
     ok="false"; [[ "${rc}" == "0" ]] && ok="true"
     verify_state "true" "${ok}" "Post-init report lines: start succeeds (exit 0)"
-    warn="false"; printf "%s" "${output}" | grep -qE "matching an error pattern|initialization completed with error logs" && warn="true"
+    warn="false"; grep -qE "matching an error pattern|initialization completed with error logs" <<< "${output}" && warn="true"
     verify_state "false" "${warn}" "Post-init report lines: no warning"
 
     # T2: controlled uppercase ERROR log input after the marker raises the
@@ -2581,11 +2581,11 @@ function test_post_init_error_marker {
         'system "echo ERROR: iocInit reported a device problem"') || rc=$?
     ok="false"; [[ "${rc}" == "0" ]] && ok="true"
     verify_state "true" "${ok}" "Post-init ERROR marker: start exits 0"
-    warn="false"; printf "%s" "${output}" | grep -qE "matching an error pattern|initialization completed with error logs" && warn="true"
+    warn="false"; grep -qE "matching an error pattern|initialization completed with error logs" <<< "${output}" && warn="true"
     verify_state "true" "${warn}" "Post-init ERROR marker: warning raised"
     shows="false"
-    if printf "%s" "${output}" | grep -qE "matched line\(s\):|observed startup error log line\(s\):" \
-        && printf "%s" "${output}" | grep -q "ERROR: iocInit reported a device problem"; then
+    if grep -qE "matched line\(s\):|observed startup error log line\(s\):" <<< "${output}" \
+        && grep -q "ERROR: iocInit reported a device problem" <<< "${output}"; then
         shows="true"
     fi
     verify_state "true" "${shows}" "Post-init ERROR marker: matched line shown"
@@ -2598,7 +2598,7 @@ function test_post_init_error_marker {
     output=$(_run_post_init_probe "PostInitAnsi" "${softioc_bin}" "${ansi_cmd}") || rc=$?
     ok="false"; [[ "${rc}" == "0" ]] && ok="true"
     verify_state "true" "${ok}" "Post-init ANSI ERROR marker: start exits 0"
-    warn="false"; printf "%s" "${output}" | grep -qE "matching an error pattern|initialization completed with error logs" && warn="true"
+    warn="false"; grep -qE "matching an error pattern|initialization completed with error logs" <<< "${output}" && warn="true"
     verify_state "true" "${warn}" "Post-init ANSI ERROR marker: warning raised"
 }
 
@@ -2632,7 +2632,7 @@ function test_log_command {
 
     ok="false"
     output=$(bash "${RUNNER_SCRIPT}" --local log "LogVerbProbe" 2>&1) || true
-    printf "%s" "${output}" | grep -q "All initialization complete" && ok="true"
+    grep -q "All initialization complete" <<< "${output}" && ok="true"
     verify_state "true" "${ok}" "log tail shows the readiness marker"
 
     rc=0
@@ -2665,7 +2665,7 @@ function test_log_command {
     rc=0
     output=$(bash "${RUNNER_SCRIPT}" --local log "LogVerbUnstarted" 2>&1) || rc=$?
     ok="false"
-    if [[ "${rc}" != "0" ]] && printf "%s" "${output}" | grep -q "log file not found"; then
+    if [[ "${rc}" != "0" ]] && grep -q "log file not found" <<< "${output}"; then
         ok="true"
     fi
     verify_state "true" "${ok}" "log on a never-started IOC names the missing file"

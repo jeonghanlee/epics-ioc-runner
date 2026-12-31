@@ -731,7 +731,7 @@ function test_generate_logic {
     chmod 0666 "${conf_file}"
     local identical_out identical_ran="false"
     identical_out=$(cd "${test_dir}" && bash "${RUNNER_SCRIPT}" --local generate . < /dev/null 2>&1)
-    if printf "%s" "${identical_out}" | grep -q "already up-to-date (Identical)"; then identical_ran="true"; fi
+    if grep -q "already up-to-date (Identical)" <<< "${identical_out}"; then identical_ran="true"; fi
     verify_state "true" "${identical_ran}" "Identical re-generate reports unchanged content"
     verify_state "600" "$(stat -c %a "${conf_file}")" "Identical re-generate restores conf mode 0600 (#123)"
 
@@ -1535,7 +1535,7 @@ function test_list_empty {
     mkdir -p "${genuine_run}"
     output=$(IOC_RUNNER_RUN_DIR="${genuine_run}" bash "${RUNNER_SCRIPT}" --local list 2>&1)
     local hint_absent="true"
-    if printf "%s" "${output}" | grep -q "not readable by this user"; then
+    if grep -q "not readable by this user" <<< "${output}"; then
         hint_absent="false"
     fi
     verify_state "true" "${hint_absent}" "Genuinely empty list carries no permission hint"
@@ -1550,7 +1550,7 @@ function test_list_empty {
         mkdir -p "${denied_run}/secret_ioc"
         chmod 0 "${denied_run}/secret_ioc"
         output=$(IOC_RUNNER_RUN_DIR="${denied_run}" bash "${RUNNER_SCRIPT}" --local list 2>&1) || denied_exit=$?
-        if printf "%s" "${output}" | grep -q "not readable by this user"; then
+        if grep -q "not readable by this user" <<< "${output}"; then
             hint_present="true"
         fi
         verify_exit_code "0" "${denied_exit}" "'list' with a non-traversable socket dir exits 0"

@@ -72,7 +72,7 @@ function _m14_wait_for_listening_socket {
     local path="$1" attempt
 
     for (( attempt = 0; attempt < 100; attempt++ )); do
-        if ss -xl 2>/dev/null | grep -qF -- " ${path} "; then
+        if grep -qF -- " ${path} " <<< "$(ss -xl 2>/dev/null)"; then
             return 0
         fi
         sleep 0.05
