@@ -79,6 +79,40 @@ writes `configure/RELEASE.local` for EPICS Base and builds the IOC; it does
 not build these support modules or install their OS dependencies. Check the
 fixture's build requirements again when its external revision changes.
 
+### Login service and user manager for the Local suite
+
+The Local lifecycle suite needs `systemd-logind` and the user manager of the
+account that runs it: its IOCs are user units, and S32 reads the lingering state
+with `loginctl`. The package `systemd` holds the service on Rocky Linux and on
+Debian; Debian also needs `libpam-systemd` for the user manager. A container
+image can hold the service masked. The suite then fails in S32, or in every step
+that starts an IOC.
+
+The suite runs without sudo and changes neither the service nor lingering. An
+administrator prepares both before the run. For a service that the image masks:
+
+```bash
+sudo -n systemctl unmask systemd-logind.service
+sudo -n systemctl start systemd-logind.service
+```
+
+A real SSH session of the test account starts its user manager. An account
+without a session, as in a container, gets one from lingering; turn it off after
+the run with `disable-linger`:
+
+```bash
+sudo -n loginctl enable-linger "test-account"
+```
+
+Check both as the test account, and stop when a command fails:
+
+```bash
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+systemctl is-active systemd-logind.service
+loginctl show-user "$(id -un)" -p Linger
+systemctl --user show-environment > /dev/null
+```
+
 ### Local log-storage fixture
 
 Every Local lifecycle invocation, including `run-all-tests.bash --local` and

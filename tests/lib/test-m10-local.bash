@@ -328,6 +328,8 @@ EOF
     fi
     verify_state "true" "${result}" "A changed snapshot reports unstable rather than drift"
 
+    # The restart above gave a new MainPID, which exists before its socket does.
+    _m14_wait_for_listening_socket "${socket_path}" || true
     _m14_create_ps_wrapper "${status_one_control_dir}" "${ps_real}" status1
     rc=0
     PATH="${status_one_control_dir}:${PATH}" \
