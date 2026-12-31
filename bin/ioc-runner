@@ -3159,7 +3159,12 @@ function do_install {
     trap 'rm -f "${tmp:-}"' EXIT
     grep -v '^[[:space:]]*IOC_PORT[[:space:]]*=' "${source_conf}" > "${tmp}"
     printf "IOC_PORT=\"%s\"\n" "${final_port}" >> "${tmp}"
-    [[ "${EXEC_MODE}" == "system" || "${EXEC_MODE}" == "container" ]] && chmod 0660 "${tmp}"
+    # In container mode an IOC runs with the operator group and no member needs to
+    # write, because the runner is root there.
+    case "${EXEC_MODE}" in
+        system) chmod 0660 "${tmp}" ;;
+        container) chmod 0640 "${tmp}" ;;
+    esac
     mv -f "${tmp}" "${target_conf}"
     trap - EXIT
 

@@ -189,8 +189,9 @@ container `run` script passes the same words. An argument cannot contain
 whitespace. `generate` does not write `IOC_ARGS`.
 
 The installed file is written through a temporary file and a rename, mode
-`0660` in system and container mode and `0600` in local mode. The invoking
-installer owns the replacement file; its group follows directory inheritance.
+`0660` in system mode, `0640` in container mode and `0600` in local mode. The
+invoking installer owns the replacement file; its group follows directory
+inheritance.
 Container installation runs as root. Then:
 
 - System mode runs `systemctl daemon-reload`.

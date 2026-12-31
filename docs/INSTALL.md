@@ -120,6 +120,11 @@ six s6 binaries (`s6-svscan`, `s6-supervise`, `s6-svc`, `s6-svstat`,
 `s6-svscanctl`, `s6-setuidgid`) instead of `systemctl`. `--full` and
 `--container` are mutually exclusive.
 
+In the container, `/etc/procServ.d` is `root:ioc` with mode `2750` and each
+configuration has mode `0640`, so an IOC cannot change the configurations. In a
+container that an earlier release set up, run the command above as root, or
+rebuild the image; see [container-mode paths](PERMISSION_MODEL.md#container-mode-paths).
+
 The container entrypoint must create `/run/s6-procserv` (a runtime that mounts
 `/run` as tmpfs discards the build-time directory) and run
 `s6-svscan /run/s6-procserv` as PID 1; `ioc-runner --container <command>` then

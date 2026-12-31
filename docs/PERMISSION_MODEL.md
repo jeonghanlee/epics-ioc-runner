@@ -28,10 +28,12 @@ file that `ioc-srv` owns to root. It leaves every other entry as it is, such as
 a symbolic link or a file with several hard links, and names it in a warning.
 Adding the entry also restores the group access of a file that was created under
 this ACL and then closed with `chmod 0600`: members can read and write it again.
+In container mode setup adds no ACL; it closes the directory to the group, as
+[Container-mode paths](#container-mode-paths) states.
 
 | Path | Owner:Group | Mode | Variable | Notes |
 | --- | --- | --- | --- | --- |
-| `/etc/procServ.d/` | `root:ioc` | `2770` (setgid) | `CONF_DIR` / `PERM_CONF_DIR` | per-IOC `.conf` files and `site.env`; the ACL gives engineers rw and `ioc-srv` read access only |
+| `/etc/procServ.d/` | `root:ioc` | `2770` (setgid) | `CONF_DIR` / `PERM_CONF_DIR` | per-IOC `.conf` files and `site.env`; the ACL gives engineers rw and `ioc-srv` read access only. Container mode uses `2750`, without an ACL |
 | `/etc/sudoers.d/10-epics-ioc` | `root:root` | `0440` | `SUDOERS_FILE` / `PERM_SUDOERS` | sudo policy granting `%ioc`, without `ioc-srv`, the privileged systemctl verbs |
 | `/etc/systemd/system/epics-@.service` | `root:root` | `0644` | `SYSTEMD_TEMPLATE` | system-mode unit template |
 | `/var/backups/epics-ioc-runner/` | `root:root` | `0700` | `BACKUP_DIR` / `PERM_BACKUP_DIR` | created at the first backup; holds `cp -a` copies of the sudoers file, unit template, logrotate policy, runner, and completion taken before setup replaces them |
@@ -186,7 +188,9 @@ group may write. The program of an IOC can also reach the console socket and the
 processes of another IOC, because they belong to the same account.
 
 In local mode the IOC runs as its operator, and in container mode there is no
-sudo delegation and no systemd. Neither carries these measures.
+sudo delegation and no systemd. Neither carries these measures. In container
+mode the modes of the configuration directory keep an IOC from changing it, as
+[Container-mode paths](#container-mode-paths) states.
 
 Step `S39` of `tests/test-system-lifecycle.bash` makes the attempts from inside
 a running IOC.
@@ -243,9 +247,14 @@ the installed policy of either form.
 ### Container-mode paths
 
 Paths used by `ioc-runner --container` inside a systemd-less container image.
-The configuration directory follows the [setup-managed path](#setup-managed-paths).
-Container installation replaces each conf as root using the file mode
-described in the [install reference](CLI_REFERENCE.md#the-install-command).
+An IOC runs with the group `ioc`, and only root writes the configurations,
+because `ioc-runner --container` runs as root. The group therefore reads the
+configuration directory and its files and writes none of them: an IOC reads its
+configuration and cannot change, create, rename or remove one. Setup gives the
+files that the directory already holds, also one that an IOC created, the owner
+and mode of the table, and names every entry that is no regular file with one
+link, which it leaves as it is. Container installation replaces each conf as
+root with that mode.
 s6 replaces systemd as the supervisor. The generated `run` script and CLI
 `start`/`restart` create the socket
 directory, whose ownership and mode follow
@@ -253,6 +262,8 @@ directory, whose ownership and mode follow
 
 | Path | Owner:Group | Mode | Variable | Notes |
 | --- | --- | --- | --- | --- |
+| `/etc/procServ.d/` | `root:ioc` | `2750` (setgid) | `CONF_DIR` / `PERM_CONF_DIR_CONTAINER` | per-IOC `.conf` files |
+| `/etc/procServ.d/<ioc>.conf` | `root:ioc` | `0640` | `PERM_CONF_FILE_CONTAINER` | written by `install` |
 | `/run/s6-procserv/` | `root:root` | `0755` | `SCAN_DIR` (`IOC_RUNNER_SCAN_DIR`) | scan directory; the container entrypoint creates it before `s6-svscan` (setup's build-time copy is a convenience) |
 | `/run/s6-procserv/<ioc>/` | `root:root` | `0755` | - | service directory rendered by `install`; deleted by `remove` |
 | `/run/s6-procserv/<ioc>/run` | `root:root` | `0755` | - | POSIX sh script: prepares the socket parent as root, then `exec s6-setuidgid ioc-srv procServ ... --logfile=-`; preparation failure exits 1 |

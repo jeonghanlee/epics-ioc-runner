@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M7 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: its change is made and T1 to T3 passed, and only T4 is open, which waits for M9 (D34). Next is M9: review and accept its Implementation Plan. M5 and M9 are Not started and Ready; the three are done before the next release (D20, D29), and the suite matrix runs once for M7 and M9 (D34). M4 is Blocked on G2.
+Next session entry point: M7 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: its change landed and T1 to T3 passed, and only T4 is open, which waits for M9 (D34). M9 is In progress under its accepted plan: its change is made and T1 to T3 passed. What follows M9 is T4 of M7 on the consumer pair, which covers both (D34). M5 is Not started and Ready. M7, M9 and M5 are done before the next release (D20, D29), and the suite matrix runs once for M7 and M9 (D34). M4 is Blocked on G2.
 
 ## Milestone
 
@@ -23,11 +23,11 @@ Next session entry point: M7 in `docs/milestone-d11b3d3.md` is In progress under
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | In progress | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
-| M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Not started | Yes | D29, D34 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
+| M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | In progress | No | D29, D34, D37 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (6 Complete, 1 In progress, 2 Not started, 1 Blocked, 1 Open).
+Milestone tally: 11 assigned work items (6 Complete, 2 In progress, 1 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -69,6 +69,7 @@ Milestone tally: 11 assigned work items (6 Complete, 1 In progress, 2 Not starte
 | D34 | The suite matrix on the consumer pair runs once for M7 and M9, after both changes are in the tree, and the check-identity pin is set then. M7 stays open until that run. M5 changes a page only and needs no such run. | 2026-12-30 |
 | D35 | For a member, `install` also computes whether the user of the unit can pass every directory on the path of `site.env` and of the target of a link, instead of leaving links out of the refusal of D32. | 2026-12-30 |
 | D36 | When `site.env` is a link whose target the caller cannot reach, `install` refuses and says so, also when the service account can read the target. The caller cannot tell a missing target from a closed one, and naming a missing one at `install` comes before keeping the earlier result. | 2026-12-30 |
+| D37 | In container mode, setup brings the configurations that already exist to `root:ioc` with mode `0640`, as it restricts them in system mode. `install` changes only the file that it writes. | 2026-12-31 |
 
 ### Milestone Details
 
@@ -1397,7 +1398,8 @@ Before the wait for the socket was added, the two checks `local-lifecycle.S37.ps
 
 ##### Closure Evidence
 
-- none
+- The change landed as commit `62f6d44447767d76f065d07190f714894fb11830`, and the wait of the local suite as `a1b0d483c0d684563401a3f800aed8634885f3f9`, on `master`, in one push. Observed at 2026-12-31T01:55Z (2026-12-30 17:55 PST): after `git fetch`, `origin/master` and `git ls-remote origin refs/heads/master` named `62f6d44447767d76f065d07190f714894fb11830`, and both Actions runs of that commit had succeeded. Recheck with `git fetch` and `git branch -r --contains 62f6d44447767d76f065d07190f714894fb11830`, which names `origin/master`.
+- T4 is open, so this work is not complete.
 
 ##### GitHub Projection
 
@@ -1407,7 +1409,7 @@ GitHub Milestone: Backlog
 Observed State: open
 Observed Labels: P2-medium, area/install, enhancement
 Observed Milestone: Backlog
-Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:06Z (2026-12-30 00:21:06 PST)
+Last Compared: 2026-12-31T01:56Z (2026-12-30 17:56 PST); remote update time 2026-12-31T01:56:44Z (2026-12-30 17:56:44 PST)
 
 #### M8 - Keep an IOC from controlling and reconfiguring other IOCs
 
@@ -1670,13 +1672,20 @@ Last Compared: 2026-12-30T05:24Z (2026-12-29 21:24 PST); remote update time 2026
 Origin: d11b3d3 / M9
 Identity History: none
 GitHub Issue: [#177](https://github.com/jeonghanlee/epics-ioc-runner/issues/177)
-Status: Not started
+Status: In progress
 
 ##### Summary
 
 In container mode every IOC runs as `ioc-srv`, whose primary group is `ioc`. Setup creates `/etc/procServ.d` as `root:ioc` with mode `2770`, and `install` writes each configuration as `root:ioc` with mode `0660`. An IOC can therefore change the configuration of the other IOCs of the same container. The change has no effect on a stop, a start or a restart, because these use the run script that `install` wrote and that belongs to root. It takes effect when root stops that IOC and installs the changed file again, as `docs/INSTALL.md` describes after an update of the runner; both were observed at 2026-12-30T07:03Z and 07:05Z (2026-12-29 23:03 and 23:05 PST) in Debian 13 containers. M8 leaves this mode out: it has no sudo delegation and no systemd, and `setfacl` is absent from three of the four images of `tests/run-container-tests.bash`.
 
 Container mode runs as root only, and `ioc-runner --container` refuses every other user, so no member of `ioc` needs write access through the group.
+
+Observed at 2026-12-31T01:58Z to 02:00Z (2026-12-30 17:58 to 18:00 PST) on the four images of `tests/run-container-tests.bash` with the tree of commit 62f6d44, with the same results on each, by a process of a running IOC:
+
+- As setup and `install` leave it, the process changed the configuration of another IOC, created a file, rewrote a file that it had created, renamed a configuration and removed one of root.
+- With the directory alone set to mode `2750`, it could still change the configuration of another IOC and rewrite its own file.
+- With the files also set to `root:ioc` and mode `0640`, all of these were refused, it read its own configuration, and `ioc-runner --container` with `stop`, `start`, `restart`, `status`, `list`, `view`, `enable`, `disable`, `install` and `remove` ended with status 0.
+- It could not write the run script of another IOC or the scan directory, and could not stop another IOC.
 
 Observed at 2026-12-30T04:31Z (2026-12-29 20:31 PST) in one Debian 13 container with s6 2.13.1.0-1, set up with `--container` from commit 6e390aa, with two IOCs installed through `ioc-runner --container`:
 
@@ -1686,7 +1695,7 @@ Observed at 2026-12-30T04:31Z (2026-12-29 20:31 PST) in one Debian 13 container 
 
 ##### Scope
 
-In container mode, setup creates `/etc/procServ.d` without write access for the group, and `install` writes a configuration without it. A directory and configurations that already exist get the same modes. The plan settles whether setup or `install` brings existing files into that state.
+In container mode, setup creates `/etc/procServ.d` without write access for the group, and `install` writes a configuration without it. Setup gives a directory and configurations that already exist the same owner and modes (D37). An entry that is no regular file with one link is left as it is and named, as in system mode.
 
 Out of scope: the system mode, which M8 covers; the local mode, where the IOC runs as its operator; the IOC directories, where an IOC writes its own files; and the console sockets and processes of the other IOCs, which belong to the same account (D30).
 
@@ -1695,39 +1704,91 @@ Out of scope: the system mode, which M8 covers; the local mode, where the IOC ru
 - On the images of `tests/run-container-tests.bash`, a process of a running IOC cannot change, create, rename or remove a file in `/etc/procServ.d`, and can read its own configuration.
 - Every command of `ioc-runner --container` gives the results that it gave before.
 - The modes in system mode do not change.
-- `docs/PERMISSION_MODEL.md`, `docs/INSTALL.md` and `CHANGELOG.md` state the modes of container mode.
+- `docs/PERMISSION_MODEL.md`, `docs/INSTALL.md`, `docs/CLI_REFERENCE.md` and `CHANGELOG.md` state the modes of container mode, and `CHANGELOG.md` says that a container set up earlier runs `setup --container` again or is rebuilt.
 - The repository change has landed.
 
 ##### Dependencies And Decisions
 
 - D29: when this work is done.
 - D34: the suite matrix of M7 / T4 runs after this change and covers it on the consumer pair.
+- D37: who brings existing files to the new owner and mode.
 
 ##### Implementation Plan
 
-Plan Status: draft
-Plan Acceptance: none
-Implementation Authorization: none
+Plan Status: accepted
+Plan Acceptance: 2026-12-31
+Implementation Authorization: 2026-12-31
 Superseded Plan Artifacts: none
 
-1. In `bin/setup-system-infra.bash`, give `/etc/procServ.d` the mode `2750` in container mode; T1 closes it.
-2. In `bin/ioc-runner`, write a configuration with mode `0640` in container mode; T1 closes it.
-3. Add the attempts from inside a running IOC to `tests/test-container-lifecycle.bash`, and update the counts, the inventory and the documents; T2 closes it.
-4. Run T1 and T2 and record them under Verification Results. Then run M7 / T4 with this change in the tree (D34).
+1. Add the checks of the design table below to `tests/test-container-lifecycle.bash`. T1 closes it.
+2. In `bin/setup-system-infra.bash`, leave `/etc/procServ.d` at `root:ioc` with mode `2750` in container mode, and give each regular file with one link in it the owner `root:ioc` and mode `0640`, with the directory closed to the group before the files are listed. Name any other entry. T2 closes it.
+3. In `bin/ioc-runner`, write the installed configuration with mode `0640` in container mode. `generate` stays as it is, because it writes into the IOC directory. T2 closes it.
+4. Add the mutation series of the rows below as `tests/run-container-conf-series.bash` with its table in `tests/fixtures/container-conf-mutations.txt`. T2 closes it.
+5. Update the documents of the completion criteria, `tests/README.md` for when to run the series, the counts and the inventory. T3 closes it.
+6. Run T2 and T3. Then run M7 / T4 with this change in the tree (D34).
 
 ##### Test Plan
 
 | Label | Layer | Method | Environment | Expected Result |
 | --- | --- | --- | --- | --- |
-| T1 | Reproduction and fix | A process of a running IOC reads its own configuration and tries to change, create, rename and remove a file in `/etc/procServ.d`; root makes the same four attempts as a control; before the change and with it, over a new directory and over one that an earlier setup created | One container for each image of `tests/run-container-tests.bash` | Before the change the four attempts of the IOC succeed; with it they are refused, the read succeeds, and the control succeeds in both |
-| T2 | Existing suite | `tests/run-container-tests.bash` with the new checks | Its images | The suite passes on every image with the counts of `tests/reporting-counts.csv` |
+| T1 | Reproduction, unfixed tree | The container suite with the new checks over the runner and setup of commit 62f6d44 | One container for each image of `tests/run-container-tests.bash` | The checks that the table names as seen failing in T1 fail for that reason; the others pass |
+| T2 | Fix and its proof | The same suite over the changed tree, then each row of the series on a changed copy | The same images | Every check passes, and each row fails exactly the checks that it names |
+| T3 | Existing suites | The source regression and system lifecycle suites | A systemd container for Rocky Linux 8.10 and one for Debian 13 | No record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the counts are those of `tests/reporting-counts.csv`: the modes of system mode are unchanged |
+
+###### Claims
+
+- A: a process of a running IOC cannot change, create, rename or remove a file in `/etc/procServ.d`, in a new container and in one that an earlier setup created.
+- B: it reads its own configuration, `ioc-runner --container` gives the results that it gave before, and system mode is unchanged.
+
+Passed needs all checks of a claim; Failed needs an observed violation; a check without its evidence is Incomplete.
+
+###### Checks
+
+The attempts are made by the program of a running IOC, which then writes an end mark and a copy of its own configuration into its own directory; the check waits for the mark for at most 10 seconds and judges the files as root sees them. The state "new" is setup and `install` of the tree under test. The state "upgraded" is made by the check: the directory at `2770`, the configurations at `root:ioc` `0660` and one file that `ioc-srv` owns, as the earlier release leaves them, then `setup --container` of the tree under test.
+
+| Check | Claim | Input | Passes when | Expected value from | Seen failing in |
+| --- | --- | --- | --- | --- | --- |
+| `new.change-refused` | A | state new; append to the configuration of another IOC | the file is unchanged | Completion Criteria | T1 and row R3 |
+| `new.create-refused` | A | state new; create a file | no file appears | Completion Criteria | T1 and row R2 |
+| `new.rename-refused` | A | state new; rename the configuration of another IOC | the name is unchanged | Completion Criteria | T1 and row R2 |
+| `new.remove-refused` | A | state new; remove a file of root | the file is there | Completion Criteria | T1 and row R2 |
+| `new.own-conf-read` | B | state new; read the own configuration | the content is read | Completion Criteria | none |
+| `upgraded.change-refused` | A | state upgraded; append to the configuration of another IOC | the file is unchanged | Completion Criteria, D37 | T1 and row R1 |
+| `upgraded.owned-write-refused` | A | state upgraded; write the file that `ioc-srv` owned | the file is unchanged | D37 | T1 and rows R1 and R4 |
+| `upgraded.create-refused` | A | state upgraded; create a file | no file appears | Completion Criteria | T1 and row R2 |
+| `upgraded.rename-refused` | A | state upgraded; rename the configuration of another IOC | the name is unchanged | Completion Criteria | T1 and row R2 |
+| `upgraded.remove-refused` | A | state upgraded; remove a file of root | the file is there | Completion Criteria | T1 and row R2 |
+| `upgraded.own-conf-read` | B | state upgraded; read the own configuration | the content is read | Completion Criteria | none |
+| `root-control` | B | root changes, creates, renames and removes the same names | all four succeed | the mode is root-only | none |
+
+The commands of `ioc-runner --container` are the existing checks of the suite.
+
+| Row | Change | Expected failing checks |
+| --- | --- | --- |
+| R1 | Setup closes the directory and changes no file | `upgraded.change-refused`, `upgraded.owned-write-refused` |
+| R2 | Setup changes the files and leaves the directory at `2770` | `create-refused`, `rename-refused` and `remove-refused` of both states |
+| R3 | `install` writes mode `0660` | `new.change-refused` |
+| R4 | Setup sets the mode and not the owner | `upgraded.owned-write-refused` |
+
+###### Size
+
+- Checks: 12 new ones. Rows: 4.
+- Runs: 28. The container suite on four images for T1, for T2 and for each of the four rows, and the two suites of T3 on two platforms.
+- Reruns that belong to the size: a run made Incomplete by the environment runs once more alone, a row runs again against a corrected prediction, and the runs that used a test file run again after it changes.
 
 ##### Verification Results
 
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | Not run | Containers | Pending | none |
-| T2 | Not run | Containers | Pending | none |
+| T1 | 2026-12-31T03:16Z to 03:17Z (2026-12-30 19:16 to 19:17 PST) | The four images of `tests/run-container-tests.bash`, runner and setup of commit 62f6d44 with the new checks | Passed | On each image the nine checks that the design table names as seen failing in T1 failed for that reason; `new.own-conf-read`, `upgraded.own-conf-read` and `root-control` passed, with the 86 earlier checks |
+| T2 | 2026-12-31T03:17Z to 03:21Z (2026-12-30 19:17 to 19:21 PST) | The same images, changed tree | Passed | The suite passed with 98 checks on each image. Each of the rows R1 to R4 then failed exactly the checks that it names, on each image |
+| T3 | 2026-12-31T02:49Z to 02:57Z (2026-12-30 18:49 to 18:57 PST) | Rocky Linux 8.10 and Debian 13 containers, changed tree | Passed | `source-regression` 199 and `system-lifecycle` 423 checks on each, with no `FAIL`, `SKIP` or `SCRIPT_ERROR`; `source-regression.S23.symlink.absent-parent-created` closed as `NA` on Debian 13 |
+
+The runs were on the changed tree before its commit, on `procServ` 2.9.0-dev. SHA-256: `bin/ioc-runner` `01dd6d186ec22015e21ca8aa313c6b7b666f4dcfa433adf4d462de72d3302bc2`, `bin/setup-system-infra.bash` `43b59d6a7c3c153a2c0ec46188ea9d8a5afaefca868a6e18bf785ef3945de872`, `tests/test-container-lifecycle.bash` `50de03456be076179cc016d93eb2b2305f57e0cdce1d52618287b09e6e630170`, `tests/run-container-conf-series.bash` `641c62e553c35953403c2e054a7c202f63289a9173c7cd423c5838b1854dd087` and `tests/fixtures/container-conf-mutations.txt` `7ae396b4c3b06633f39d4c3ca2ca7380d70488e53c4761cb18a4c8f997a10833`. After these runs one comment of `bin/setup-system-infra.bash` was rewrapped, with no other line changed; its SHA-256 is `0521506c5775c0ff8b43855ab30f8bcab87d31b629f5287a9ab15575634ff10d`, and `source-regression` passed again on both platforms with it at 2026-12-31T03:40Z to 03:41Z (2026-12-30 19:40 to 19:41 PST).
+
+The plan did not name `tests/test-container-boot.bash`, which restarts a real container; it ran as well at 2026-12-31T03:22Z (2026-12-30 19:22 PST) on the four images with that `bin/ioc-runner`, and every check passed: after a restart the enabled IOC starts and the disabled one stays down, and `install --force` of the installed configuration keeps the service contents and boot state.
+
+Runs of T1 and T2 at 2026-12-31T02:43Z to 02:48Z (2026-12-30 18:43 to 18:48 PST) had the same results, and ran again after step S17 changed: its `setup --container` wrote the CLI of the source tree over the installed one, so that a run with `IOC_RUNNER_TEST_MODE=installed` replaced the runner under test. With the change, the suite run in that mode passed 98 checks on each of the four images and left the installed runner and completion in place, observed at 2026-12-31T03:26Z (2026-12-30 19:26 PST).
 
 ##### Closure Evidence
 

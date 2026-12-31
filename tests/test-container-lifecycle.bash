@@ -121,6 +121,18 @@ declare -g -a CONTAINER_CATALOG_ROWS=(
     "S16|container-lifecycle.S16.loader-child-is-softiocpvx|BEHAVIOR|direct-inspection"
     "S16|container-lifecycle.S16.loader-ioc-serves-record|BEHAVIOR|real-path"
     "S16|container-lifecycle.S16.loader-cleanup|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.new.change-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.new.create-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.new.rename-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.new.remove-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.new.own-conf-read|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.upgraded.change-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.upgraded.owned-write-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.upgraded.create-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.upgraded.rename-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.upgraded.remove-refused|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.upgraded.own-conf-read|BEHAVIOR|real-path"
+    "S17|container-lifecycle.S17.root-control|BEHAVIOR|real-path"
 )
 declare -g -A CONTAINER_STEP_CHECK_IDS=()
 # shellcheck source=lib/test-reporting.bash
@@ -220,7 +232,7 @@ function initialize_reporting {
     local -a step_ids=(P00)
     local index=0
 
-    for ((index = 1; index <= 16; index += 1)); do
+    for ((index = 1; index <= 17; index += 1)); do
         printf -v step_id 'S%02d' "${index}"
         step_ids+=("${step_id}")
     done
@@ -1049,6 +1061,154 @@ function test_ioc_args {
     verify_state true "$(_ioc_args_probe_remove "${loader_ioc}")" "Loader IOC cleanup is complete"
 }
 
+# Writes the program of the probe IOC. It makes each attempt on the
+# configuration directory and then leaves a mark that all of them ran.
+function _conf_boundary_write_program {
+    local program="$1" probe_dir="$2" own="$3" other="$4"
+
+    {
+        printf '#!/bin/sh\n'
+        printf 'cat "%s" > "%s/own-copy" 2>/dev/null\n' "${CONF_DIR}/${own}.conf" "${probe_dir}"
+        printf 'echo "# written by %s" >> "%s" 2>/dev/null\n' "${own}" "${CONF_DIR}/${other}.conf"
+        printf 'echo x > "%s" 2>/dev/null\n' "${CONF_DIR}/conf-boundary-owned.conf"
+        printf 'echo x > "%s" 2>/dev/null\n' "${CONF_DIR}/conf-boundary-new.conf"
+        printf 'mv "%s" "%s" 2>/dev/null\n' "${CONF_DIR}/${other}.conf" "${CONF_DIR}/${other}.moved"
+        printf 'unlink "%s" 2>/dev/null\n' "${CONF_DIR}/conf-boundary-root.conf"
+        printf 'echo done > "%s/done"\n' "${probe_dir}"
+        printf 'exec sleep 600\n'
+    } > "${program}"
+    chgrp "${SYSTEM_GROUP}" "${program}"
+    chmod 0775 "${program}"
+}
+
+# Restarts the probe IOC and prints "true" when its program made every attempt.
+function _conf_boundary_attempt {
+    local probe="$1" probe_dir="$2" attempt=0
+
+    rm -f -- "${probe_dir:?}/done" "${probe_dir:?}/own-copy"
+    run_runner stop "${probe}" >/dev/null 2>&1 || true
+    run_runner start "${probe}" >/dev/null 2>&1 || true
+    while (( attempt < 100 )); do
+        if [[ -e "${probe_dir}/done" ]]; then
+            printf 'true'
+            return 0
+        fi
+        sleep 0.1
+        attempt=$((attempt + 1))
+    done
+    printf 'false'
+}
+
+# Runs the attempts in one state of the directory and records one check for
+# each, judged on the files as root sees them.
+function _conf_boundary_checks {
+    local state="$1" probe="$2" probe_dir="$3" other="$4"
+    local other_conf="${CONF_DIR}/${4}.conf" moved="${CONF_DIR}/${4}.moved"
+    local owned="${CONF_DIR}/conf-boundary-owned.conf"
+    local root_file="${CONF_DIR}/conf-boundary-root.conf"
+    local created="${CONF_DIR}/conf-boundary-new.conf"
+    local other_before="" owned_before="" current="" ran="" result=""
+
+    other_before=$(sha256sum < "${other_conf}")
+    [[ ! -e "${owned}" ]] || owned_before=$(sha256sum < "${owned}")
+    ran=$(_conf_boundary_attempt "${probe}" "${probe_dir}")
+
+    current="${other_conf}"
+    [[ -e "${current}" ]] || current="${moved}"
+    result="changed"
+    [[ "$(sha256sum < "${current}")" != "${other_before}" ]] || result="unchanged"
+    verify_state "true unchanged" "${ran} ${result}" "${state}: an IOC cannot change the configuration of another IOC"
+    if [[ "${state}" == "upgraded" ]]; then
+        result="changed"
+        [[ "$(sha256sum < "${owned}")" != "${owned_before}" ]] || result="unchanged"
+        verify_state "true unchanged" "${ran} ${result}" "${state}: an IOC cannot write a file that the service account owned"
+    fi
+    result="absent"
+    [[ ! -e "${created}" ]] || result="created"
+    verify_state "true absent" "${ran} ${result}" "${state}: an IOC cannot create a file"
+    result="renamed"
+    [[ ! -e "${other_conf}" || -e "${moved}" ]] || result="kept"
+    verify_state "true kept" "${ran} ${result}" "${state}: an IOC cannot rename a configuration"
+    result="removed"
+    [[ ! -e "${root_file}" ]] || result="kept"
+    verify_state "true kept" "${ran} ${result}" "${state}: an IOC cannot remove a file"
+    result="differs"
+    cmp -s -- "${CONF_DIR}/${probe}.conf" "${probe_dir}/own-copy" && result="read"
+    verify_state "true read" "${ran} ${result}" "${state}: an IOC reads its own configuration"
+
+    # What an attempt did is taken back before the next state.
+    [[ ! -e "${moved}" ]] || mv -f -- "${moved}" "${other_conf}"
+    rm -f -- "${CONF_DIR:?}/conf-boundary-new.conf"
+}
+
+# (#177) An IOC of a container runs with the operator group. It reads its own
+# configuration and cannot change the configuration directory, in a container
+# as setup and install make it and in one that an earlier setup created.
+function test_conf_dir_boundary {
+    local step="$1"
+    local probe="iocConfProbe" other="iocConfOther"
+    local probe_dir="${WORKSPACE}/iocConfProbe" other_dir="${WORKSPACE}/iocConfOther"
+    local root_file="${CONF_DIR}/conf-boundary-root.conf"
+    local owned="${CONF_DIR}/conf-boundary-owned.conf"
+    local setup_log="${WORKSPACE}/conf-boundary-setup.log"
+    local cli_dir="${WORKSPACE}/conf-boundary-cli"
+    local name="" dir="" program="" result="false"
+
+    print_divider
+    _log "INFO" "STEP ${step}: Configuration Directory Boundary (#177)"
+    print_sub_divider
+
+    install -d -m 2775 -o root -g "${SYSTEM_GROUP}" "${probe_dir}" "${other_dir}"
+    _conf_boundary_write_program "${probe_dir}/attempts.sh" "${probe_dir}" "${probe}" "${other}"
+    printf '#!/bin/sh\nexec sleep 600\n' > "${other_dir}/idle.sh"
+    chgrp "${SYSTEM_GROUP}" "${other_dir}/idle.sh"
+    chmod 0775 "${other_dir}/idle.sh"
+    for name in "${probe}" "${other}"; do
+        dir="${WORKSPACE}/${name}"
+        program="attempts.sh"
+        [[ "${name}" == "${probe}" ]] || program="idle.sh"
+        printf 'IOC_USER="%s"\nIOC_GROUP="%s"\nIOC_CHDIR="%s"\nIOC_PORT=""\nIOC_CMD="./%s"\n' \
+            "${SYSTEM_USER}" "${SYSTEM_GROUP}" "${dir}" "${program}" > "${dir}/${name}.conf"
+        run_runner install "${dir}/${name}.conf" >/dev/null 2>&1 || _log "WARN" "install of ${name} failed"
+    done
+
+    printf 'A=1\n' > "${root_file}"
+    _conf_boundary_checks new "${probe}" "${probe_dir}" "${other}"
+
+    # The directory and files as an earlier setup and install left them, with
+    # one file that an IOC created, then setup again.
+    chmod 2770 "${CONF_DIR}"
+    printf 'A=1\n' > "${root_file}"
+    chown "root:${SYSTEM_GROUP}" "${CONF_DIR}/${probe}.conf" "${CONF_DIR}/${other}.conf" "${root_file}"
+    chmod 0660 "${CONF_DIR}/${probe}.conf" "${CONF_DIR}/${other}.conf" "${root_file}"
+    printf 'A=1\n' > "${owned}"
+    chown "${SYSTEM_USER}:${SYSTEM_GROUP}" "${owned}"
+    chmod 0644 "${owned}"
+    # Setup also deploys the CLI; it goes to the workspace, so that a run against
+    # the installed runner leaves that runner in place.
+    install -d "${cli_dir}/bin" "${cli_dir}/completion" "${cli_dir}/sbin"
+    env IOC_RUNNER_SCRIPT_DEST="${cli_dir}/bin/ioc-runner" \
+        IOC_RUNNER_BASH_COMP_DEST="${cli_dir}/completion/ioc-runner" \
+        IOC_RUNNER_SCRIPT_SYMLINK="${cli_dir}/sbin/ioc-runner" \
+        IOC_RUNNER_BACKUP_DIR="${cli_dir}/backup" \
+        bash "${SC_TOP}/../bin/setup-system-infra.bash" --container > "${setup_log}" 2>&1 ||
+        _log "WARN" "setup --container failed; see ${setup_log}"
+    _conf_boundary_checks upgraded "${probe}" "${probe_dir}" "${other}"
+
+    if { echo "# root" >> "${CONF_DIR}/${other}.conf" &&
+         printf 'x\n' > "${CONF_DIR}/conf-boundary-new.conf" &&
+         mv -- "${CONF_DIR}/${other}.conf" "${CONF_DIR}/${other}.moved" &&
+         mv -- "${CONF_DIR}/${other}.moved" "${CONF_DIR}/${other}.conf" &&
+         rm -- "${CONF_DIR:?}/conf-boundary-new.conf"; } 2>/dev/null; then
+        result="true"
+    fi
+    verify_state "true" "${result}" "root changes, creates, renames and removes the same names"
+
+    run_runner remove "${probe}" >/dev/null 2>&1 || true
+    run_runner remove "${other}" >/dev/null 2>&1 || true
+    rm -f -- "${CONF_DIR:?}/conf-boundary-root.conf" "${CONF_DIR:?}/conf-boundary-owned.conf"
+}
+
 function run_all_tests {
     local -a pipeline=(
         "verify_infrastructure"
@@ -1067,6 +1227,7 @@ function run_all_tests {
         "test_error_contract"
         "test_remove"
         "test_ioc_args"
+        "test_conf_dir_boundary"
     )
     local step=1
     local func=""

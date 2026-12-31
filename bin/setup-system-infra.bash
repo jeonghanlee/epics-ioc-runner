@@ -61,6 +61,10 @@ declare -g VERIFY_FAIL=0
 declare -g PERM_CONF_DIR="2770"
 # Mode of the configuration directory while setup changes the ACL of its files.
 declare -g PERM_CONF_DIR_CLOSED="2750"
+# Container mode: the runner is root there, and an IOC runs with the operator
+# group, so the group writes neither the directory nor a configuration.
+declare -g PERM_CONF_DIR_CONTAINER="2750"
+declare -g PERM_CONF_FILE_CONTAINER="0640"
 declare -g PERM_LOG_DIR="2775"
 declare -g PERM_SUDOERS="0440"
 declare -g PERM_SYSTEMD_TEMPLATE="0644"
@@ -311,6 +315,37 @@ function verify_acl_entries {
     fi
 }
 
+# Fills an array with the regular files of the configuration directory that have
+# one link, and names every other entry, which setup leaves as it is.
+function list_conf_files {
+    local -n _lc_files="$1"
+    local entry=""
+
+    _lc_files=()
+    while IFS= read -r -d "" entry; do
+        if [[ -f "${entry}" && ! -L "${entry}" && "$(stat -c "%h" "${entry}")" == "1" ]]; then
+            _lc_files+=("${entry}")
+        else
+            _log "WARN" "Not a regular file with one link, left as it is: ${entry}"
+        fi
+    done < <(find -P "${CONF_DIR}" -mindepth 1 -maxdepth 1 -print0)
+}
+
+# Closes the configuration directory of container mode to the group and gives
+# each file, also one of an earlier setup or one that an IOC created, the owner
+# and mode that install writes.
+function restrict_conf_dir_for_container {
+    local entry=""
+    local -a files=()
+
+    chmod "${PERM_CONF_DIR_CONTAINER}" "${CONF_DIR}"
+    list_conf_files files
+    for entry in "${files[@]+"${files[@]}"}"; do
+        chown "${OWNER_CONF_DIR}" "${entry}"
+        chmod "${PERM_CONF_FILE_CONTAINER}" "${entry}"
+    done
+}
+
 # Gives the service account read access to the configuration directory and no
 # write access, while the group keeps both. The account belongs to the group,
 # so its own named entry decides before the group entry does.
@@ -318,21 +353,14 @@ function verify_acl_entries {
 # Every group member can place a link or exchange an entry here, and setfacl
 # follows a link, so the directory is closed to the group before the files are
 # listed and until the caller restores its mode. The account can still read the
-# files meanwhile. An entry that is no regular file with one link is left alone.
-# The group entry is written out, because a mode set on a directory with an ACL
-# changes the mask and not that entry.
+# files meanwhile. The group entry is written out, because a mode set on a
+# directory with an ACL changes the mask and not that entry.
 function restrict_conf_dir_for_service_account {
     local entry=""
     local -a files=()
 
     chmod "${PERM_CONF_DIR_CLOSED}" "${CONF_DIR}"
-    while IFS= read -r -d "" entry; do
-        if [[ -f "${entry}" && ! -L "${entry}" && "$(stat -c "%h" "${entry}")" == "1" ]]; then
-            files+=("${entry}")
-        else
-            _log "WARN" "Not a regular file with one link, left as it is: ${entry}"
-        fi
-    done < <(find -P "${CONF_DIR}" -mindepth 1 -maxdepth 1 -print0)
+    list_conf_files files
     for entry in "${files[@]}"; do
         # An owner can write a file and change its ACL whatever the entries say.
         if [[ "$(stat -c "%U" "${entry}")" == "${SYSTEM_USER}" ]]; then
@@ -638,14 +666,19 @@ if [[ ${FULL_SETUP_MODE} -eq 1 || ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
     fi
     mkdir -p "${CONF_DIR}"
     chown "${OWNER_CONF_DIR}" "${CONF_DIR}"
+    conf_dir_mode="${PERM_CONF_DIR}"
+    if [[ ${CONTAINER_SETUP_MODE} -eq 1 ]]; then
+        conf_dir_mode="${PERM_CONF_DIR_CONTAINER}"
+        restrict_conf_dir_for_container
+    fi
     if [[ ${FULL_SETUP_MODE} -eq 1 ]]; then
         conf_dir_closed=1   # the EXIT trap opens the directory again
         restrict_conf_dir_for_service_account
     fi
-    chmod "${PERM_CONF_DIR}" "${CONF_DIR}"
+    chmod "${conf_dir_mode}" "${CONF_DIR}"
     conf_dir_closed=""
-    verify_path "${CONF_DIR}" "${OWNER_CONF_DIR}" "${PERM_CONF_DIR}" directory \
-        "Configured directory: ${CONF_DIR} (${OWNER_CONF_DIR}, ${PERM_CONF_DIR})"
+    verify_path "${CONF_DIR}" "${OWNER_CONF_DIR}" "${conf_dir_mode}" directory \
+        "Configured directory: ${CONF_DIR} (${OWNER_CONF_DIR}, ${conf_dir_mode})"
     if [[ ${FULL_SETUP_MODE} -eq 1 ]]; then
         verify_acl_entries "${CONF_DIR}" "ACL entries" "${CONF_DIR_ACL[@]}" "${CONF_DIR_DEFAULT_ACL[@]/#/default:}"
     fi

@@ -1,0 +1,14 @@
+# Run table of the container configuration series.
+#
+# One line for each change: row, file, old text, new text and, on the first line
+# of a row, the checks of step S17 that must fail, sorted. Fields are separated
+# by tabs. Each old text must occur exactly once. The predictions follow from
+# the modes: a file of mode 0660 can be changed by the group, a file that the
+# service account owns by that account, and a directory of mode 2770 lets the
+# group create, rename and remove. tests/run-container-conf-series.bash reads
+# this file.
+R1	bin/setup-system-infra.bash	        chown "${OWNER_CONF_DIR}" "${entry}"	        :	upgraded.change-refused upgraded.owned-write-refused
+R1	bin/setup-system-infra.bash	        chmod "${PERM_CONF_FILE_CONTAINER}" "${entry}"	        :
+R2	bin/setup-system-infra.bash	declare -g PERM_CONF_DIR_CONTAINER="2750"	declare -g PERM_CONF_DIR_CONTAINER="2770"	new.create-refused new.remove-refused new.rename-refused upgraded.create-refused upgraded.remove-refused upgraded.rename-refused
+R3	bin/ioc-runner	        container) chmod 0640 "${tmp}" ;;	        container) chmod 0660 "${tmp}" ;;	new.change-refused
+R4	bin/setup-system-infra.bash	        chown "${OWNER_CONF_DIR}" "${entry}"	        :	upgraded.owned-write-refused

@@ -23,6 +23,10 @@
 - The units no longer use `AssertFileNotEmpty=`. systemd checks it as root and
   follows a symbolic link, so a member could learn whether a file that only
   root can read has content. (#173)
+- In container mode an IOC could change the configurations of the other IOCs of
+  its container, because it runs with the group `ioc`, which could write
+  `/etc/procServ.d`. Setup and `install` give that group no write access there.
+  (#177)
 
 ### Changed
 
@@ -86,6 +90,16 @@ System mode, in this order. A running IOC keeps running until step 5.
    systemd ignored or accepted some of them.
 5. Restart each IOC. From then on, create and replace `site.env` as
    [described](docs/NETWORK_ENV.md#create-and-replace-siteenv).
+
+Container mode: rebuild the image, or run `setup-system-infra.bash --container`
+as root in each running container. Running IOCs keep running. An update of the
+runner alone leaves the directory and the earlier configurations writable for an
+IOC. Setup names each entry of `/etc/procServ.d` that it leaves as it is, such
+as a symbolic link, which an IOC can have put there. Remove such an entry. When
+it has the name `<ioc>.conf`, first stop the IOC with
+`s6-svc -wD -d /run/s6-procserv/<ioc>`, because the runner may not be able to
+stop it. Then remove the entry, run `ioc-runner --container --force install`
+with a configuration that you trust, and start the IOC.
 
 Local mode: change your drop-ins as in step 2. Then stop each IOC, run
 `ioc-runner --local --force install <ioc directory or conf>`, and start it. A

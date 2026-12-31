@@ -137,6 +137,26 @@ selected shipped runner. No row uses `hand-built-reproduction`.
 | S16 | `container-lifecycle.S16.loader-child-is-softiocpvx` | `BEHAVIOR` | `direct-inspection` | The loader replaces itself with `softIocPVX` under procServ. |
 | S16 | `container-lifecycle.S16.loader-ioc-serves-record` | `BEHAVIOR` | `real-path` | The loader IOC serves the record of its startup file over Channel Access. |
 | S16 | `container-lifecycle.S16.loader-cleanup` | `BEHAVIOR` | `real-path` | The loader IOC leaves no configuration and no service directory. |
+| S17 | `container-lifecycle.S17.new.change-refused` | `BEHAVIOR` | `real-path` | In a container as setup and `install` make it, a running IOC cannot change the configuration of another IOC. |
+| S17 | `container-lifecycle.S17.new.create-refused` | `BEHAVIOR` | `real-path` | There it cannot create a file in the configuration directory. |
+| S17 | `container-lifecycle.S17.new.rename-refused` | `BEHAVIOR` | `real-path` | There it cannot rename a configuration. |
+| S17 | `container-lifecycle.S17.new.remove-refused` | `BEHAVIOR` | `real-path` | There it cannot remove a file of the configuration directory. |
+| S17 | `container-lifecycle.S17.new.own-conf-read` | `BEHAVIOR` | `real-path` | There it reads its own configuration. |
+| S17 | `container-lifecycle.S17.upgraded.change-refused` | `BEHAVIOR` | `real-path` | After setup over the directory and files of an earlier setup, a running IOC cannot change the configuration of another IOC. |
+| S17 | `container-lifecycle.S17.upgraded.owned-write-refused` | `BEHAVIOR` | `real-path` | There it cannot write a file that the service account owned before that setup. |
+| S17 | `container-lifecycle.S17.upgraded.create-refused` | `BEHAVIOR` | `real-path` | There it cannot create a file. |
+| S17 | `container-lifecycle.S17.upgraded.rename-refused` | `BEHAVIOR` | `real-path` | There it cannot rename a configuration. |
+| S17 | `container-lifecycle.S17.upgraded.remove-refused` | `BEHAVIOR` | `real-path` | There it cannot remove a file. |
+| S17 | `container-lifecycle.S17.upgraded.own-conf-read` | `BEHAVIOR` | `real-path` | There it reads its own configuration. |
+| S17 | `container-lifecycle.S17.root-control` | `BEHAVIOR` | `real-path` | root changes, creates, renames and removes the same names. |
+
+## Configuration Directory Boundary
+
+S17 makes each attempt from the program of a running IOC and judges the files as
+root sees them; a check of an attempt passes only when the program reports that it
+made every attempt. `root-control` is made by root itself. The upgraded state is
+made by the suite: the directory and configurations with the modes of an
+earlier setup and one file of the service account, then the shipped `setup-system-infra.bash --container`.
 
 ## Container Identity and Inspect Diagnostics
 
