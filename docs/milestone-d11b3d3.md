@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M7 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan: its change landed and T1 to T3 passed, and only T4 is open, which waits for M9 (D34). M9 is In progress under its accepted plan: its change is made and T1 to T3 passed. What follows M9 is T4 of M7 on the consumer pair, which covers both (D34). M5 is Not started and Ready. M7, M9 and M5 are done before the next release (D20, D29), and the suite matrix runs once for M7 and M9 (D34). M4 is Blocked on G2.
+Next session entry point: M5 in `docs/milestone-d11b3d3.md` is Not started and Ready. M7 and M9 are Complete, and M5 is the work that remains before the next release (D20, D29). The issues of M7 and M9 are still open. M4 is Blocked on G2.
 
 ## Milestone
 
@@ -21,13 +21,13 @@ Next session entry point: M7 in `docs/milestone-d11b3d3.md` is In progress under
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
-| M7 | Make setup and install name what cannot start | Milestone | In progress | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
+| M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
-| M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | In progress | No | D29, D34, D37 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
+| M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Complete | No | D29, D34, D37 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (6 Complete, 2 In progress, 1 Not started, 1 Blocked, 1 Open).
+Milestone tally: 11 assigned work items (8 Complete, 1 Not started, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -1227,7 +1227,7 @@ Last Compared: 2026-12-29T21:04Z (2026-12-29 13:04 PST); remote update time 2026
 Origin: d11b3d3 / M7
 Identity History: none
 GitHub Issue: [#176](https://github.com/jeonghanlee/epics-ioc-runner/issues/176)
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -1377,7 +1377,7 @@ The two older builds lie outside the search paths and are selected with `IOC_RUN
 | T1 | 2026-12-30T22:00Z on both (2026-12-30 14:00 PST) | Rocky Linux 8.10 and Debian 13 containers, unfixed tree 6e390aa | Passed | With the same results on both platforms, the eight checks that the design table names as seen failing in T1 failed for that reason: `install` accepted each unreadable or irregular `site.env`, the four commands and every `procServ`, gave the grammar message to the caller and to the local user who could not read the file, and named the command instead of the unreadable `site.env` in `env-path`. `cmd-kept` and `version-kept` passed, and their output is the reference of T2 |
 | T2 | 2026-12-30T22:01Z to 22:09Z (2026-12-30 14:01 to 14:09 PST) | Rocky Linux 8.10 and Debian 13 containers, changed tree | Passed | All ten checks passed on both platforms, with the output of `cmd-kept` equal to T1. Each of the rows R1 to R9 then failed exactly the checks that it names, on both |
 | T3 | 2026-12-30T21:35Z to 21:59Z (2026-12-30 13:35 to 13:59 PST) | Rocky Linux 8.10 and Debian 13 containers, and the Debian 13, Ubuntu 24, Rocky Linux 8 and Rocky Linux 10 images of the container suite; `procServ` 2.9.0-dev in all | Passed | `error-handling` 568, `source-regression` 199, `system-lifecycle` 423 and `local-lifecycle` 449 checks on each platform, and `container-lifecycle` 86 on each of the four images, as in `tests/reporting-counts.csv`. No check closed as `FAIL`, `SKIP` or `SCRIPT_ERROR`; as `NA` closed `source-regression.S23.symlink.absent-parent-created` on Debian 13 and the four checks of `local-lifecycle.S29` on Rocky Linux 8.10, where that step does not apply |
-| T4 | Not run | Consumer pair | Pending | none |
+| T4 | 2026-12-31T05:25Z to 05:50Z (2026-12-30 21:25 to 21:50 PST) | Rocky Linux 8.10 and Debian 13 consumer pair, commit `86b4bce737830fe06d03aa50b196d1d085ac6a43` | Passed | On both platforms `error-handling` 568, `source-regression` 199, `local-lifecycle` 449 in source and in installed mode, `system-infra` 58 and `system-lifecycle` 423 checks closed with no `FAIL`, `SKIP` or `SCRIPT_ERROR`. The only failure that the driver reported was the check identity, `4ef95f6794c015570fb9f414360150fd0c8888c98f468ba078357185f9a19d41` on both |
 
 T1 and T2 ran on `systemd-239-82.el8_10.21`, `sudo-1.9.5p2-2.el8_10` and `acl-2.4.0-1.el8_10` on Rocky Linux 8.10, and on `systemd` 257.13-1~deb13u1, `sudo` 1.9.16p2-3+deb13u9 and `acl` 2.3.2-2+b1 on Debian 13. SHA-256 of the driver, the same in all runs: `2fe1328e4cdcc97e6cc54db0f80dc0632f7e6c412f4aefae1f435e3aeaabd652`. The driver is temporary and not part of the tracked tree. SHA-256 of the scripts under test, the same on both platforms:
 
@@ -1396,10 +1396,19 @@ T2 and T3 ran on the changed tree before its commit. SHA-256 of the changed test
 
 Before the wait for the socket was added, the two checks `local-lifecycle.S37.ps-status-one-inspect-completes` and `local-lifecycle.S37.ps-status-one-reaches-final-snapshot` failed in two of three runs on Debian 13, because `inspect` ran before the restarted IOC had its control socket. The cause is in the suite and not in this change: observed on Debian 13 on 2026-12-30, a restart followed at once by `inspect` met no socket in 31 and 30 of 60 rounds with the tree of commit 6e390aa, in 30 and 29 with the changed tree, and in 0 of 120 with the wait. On Rocky Linux 8.10 two checks of S32 failed while the image held `systemd-logind` masked.
 
+T4 ran on a consumer pair that its owning party created again from the image pair of baseline ref `1.5.0`: Rocky Linux 8.10 with `systemd-239-82.el8_10.21`, `sudo-1.9.5p2-2.el8_10`, `acl-2.4.0-1.el8_10` and SELinux enforcing, and Debian 13 with `systemd` 257.13-1~deb13u1, `sudo` 1.9.16p2-3+deb13u9 and `acl` 2.3.2-2+b1, both with `procServ` 2.9.0-dev of the image. The full setup ran from the candidate tree before each run of the matrix on the same pair. SHA-256: `bin/ioc-runner` `01dd6d186ec22015e21ca8aa313c6b7b666f4dcfa433adf4d462de72d3302bc2` and `bin/setup-system-infra.bash` `0521506c5775c0ff8b43855ab30f8bcab87d31b629f5287a9ab15575634ff10d`. As `NA` closed `source-regression.S23.symlink.absent-parent-created` and four `system-infra.S07` checks on Debian 13, where SELinux is not active, and the four checks of `local-lifecycle.S29` in both modes on Rocky Linux 8.10.
+
+Two earlier runs of the matrix failed, each by a fault of a test:
+
+- At 2026-12-31T04:05Z (2026-12-30 20:05 PST), commit `f64ea8c`: `source-regression.S22.old-procserv.refused-with-both-versions` failed on both platforms, and the suites after it did not run. The consumers hold no `s6`, and setup fixes its own `PATH`, so the stand-ins of the isolation helper were not found. Commit `2e69f9e` mounts them on the first directory of that `PATH`; `source-regression` then passed with 199 checks on both consumers and in a container of each platform, which holds `s6`.
+- At 2026-12-31T04:24Z (2026-12-30 20:24 PST), commit `2e69f9e`: `system-lifecycle.S20.list-v-output-contains-pid-column` failed on Debian 13. Under `pipefail`, `grep -q` ended at its first match and `printf` died of SIGPIPE. With the output of a running IOC on that consumer and four busy loops, the pipeline read false 29 times in 100000, and the here-string 0 times in 100000. Commit `86b4bce` feeds `grep` from a here-string in the three suites that used the pipeline and in the two `ss` checks, and commit `c8cb053` removes the user unit template that the local suite left behind with a deleted workspace. `error-handling`, `system-lifecycle` and `local-lifecycle` then passed in a systemd container of each platform between 2026-12-31T05:02Z and 05:18Z (2026-12-30 21:02 to 21:18 PST), and no template remained after the local suite.
+
+The test files of T3 changed with these commits. SHA-256 at `86b4bce`: `tests/test-error-handling.bash` `ddb0dd4f1e33abf67c34ec73dc1acc432bdb8b4e62c16554df00252096a654af`, `tests/test-local-lifecycle.bash` `574738c8388d3b1ac7939958fbf7e4e90e49351a629f16f3f8a4a304e490308c`, `tests/test-system-lifecycle.bash` `b9cbbeb7c78447d74c02081630f472068ad8cc4550152510e45437e932257202`, `tests/lib/setup-type-isolation.bash` `1de2361d459888fe527902f9d25b9687f4cc5f4ab3554398f557bea8debb295b` and `tests/lib/test-m14-process-context.bash` `54e16d05c670725ee3033e2a06d6467c533caa018ec2d903a50e07120499f14f`.
+
 ##### Closure Evidence
 
 - The change landed as commit `62f6d44447767d76f065d07190f714894fb11830`, and the wait of the local suite as `a1b0d483c0d684563401a3f800aed8634885f3f9`, on `master`, in one push. Observed at 2026-12-31T01:55Z (2026-12-30 17:55 PST): after `git fetch`, `origin/master` and `git ls-remote origin refs/heads/master` named `62f6d44447767d76f065d07190f714894fb11830`, and both Actions runs of that commit had succeeded. Recheck with `git fetch` and `git branch -r --contains 62f6d44447767d76f065d07190f714894fb11830`, which names `origin/master`.
-- T4 is open, so this work is not complete.
+- T1 to T4 passed. The check-identity pin of `gate/drivers/control/suites.bash` is the value that T4 reported.
 
 ##### GitHub Projection
 
@@ -1672,7 +1681,7 @@ Last Compared: 2026-12-30T05:24Z (2026-12-29 21:24 PST); remote update time 2026
 Origin: d11b3d3 / M9
 Identity History: none
 GitHub Issue: [#177](https://github.com/jeonghanlee/epics-ioc-runner/issues/177)
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -1792,7 +1801,8 @@ Runs of T1 and T2 at 2026-12-31T02:43Z to 02:48Z (2026-12-30 18:43 to 18:48 PST)
 
 ##### Closure Evidence
 
-- none
+- The change landed as commit `f64ea8c2d5ded00661bf79fe7c77da6ad82a325c` on `master`. Observed at 2026-12-31T05:52Z (2026-12-30 21:52 PST): `git branch -r --contains f64ea8c2d5ded00661bf79fe7c77da6ad82a325c` named `origin/master`, and the Actions runs of that commit had succeeded.
+- T1 to T3 passed, and M7 / T4 ran the suite matrix on the consumer pair with this change in the tree (D34).
 
 ##### GitHub Projection
 
@@ -1802,7 +1812,7 @@ GitHub Milestone: Backlog
 Observed State: open
 Observed Labels: P2-medium, area/install, area/permissions, bug
 Observed Milestone: Backlog
-Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:09Z (2026-12-30 00:21:09 PST)
+Last Compared: 2026-12-31T05:52Z (2026-12-30 21:52 PST); remote update time 2026-12-31T03:55:05Z (2026-12-30 19:55:05 PST)
 
 #### G1 - Gate consumers for the acceptance runs
 
