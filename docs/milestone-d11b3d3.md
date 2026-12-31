@@ -981,7 +981,7 @@ Out of scope: the policy text, the setup script and the other manual steps of th
 
 ##### Completion Criteria
 
-- Both manual forms run `visudo -cf` on the file before it is placed at `/etc/sudoers.d/10-epics-ioc`, and a file that fails the check is not placed there.
+- Both manual forms run `visudo -cf` on the file before it is placed at `/etc/sudoers.d/10-epics-ioc`. When the file cannot be written or fails the check, nothing is placed there and an existing policy stays unchanged.
 - The repository change has landed.
 
 ##### Dependencies And Decisions
@@ -995,16 +995,16 @@ Plan Acceptance: none
 Implementation Authorization: none
 Superseded Plan Artifacts: none
 
-1. Make each manual form of the section put the policy in a temporary file, check it with `visudo -cf` and place it only when the check passes; T1 closes it.
+1. Make each manual form of the section put the policy in a temporary file, check it with `visudo -cf` and place it, the three joined with `&&`, so that a failed copy or check places nothing: `visudo -cf` passes an empty file. T1 closes it.
 2. Run T1 and record it under Verification Results.
 
 ##### Test Plan
 
 | Label | Layer | Method | Environment | Expected Result |
 | --- | --- | --- | --- | --- |
-| T1 | Documented steps | The commands of each form of the changed section as written, run once with the documented policy and once with one syntax error added to the policy text, each run in a fresh container | Disposable containers: Rocky Linux 8.10 for the glob form, Debian 13 for the regex form | With the documented policy the file is at `/etc/sudoers.d/10-epics-ioc` with mode `0440`; with the syntax error no file is placed there |
+| T1 | Documented steps | The commands of each form of the changed section, pasted as written into a shell without `set -e`: with the documented policy; with one syntax error added to the policy text; and, for the glob form, with a copy that fails because its source is absent. Each run is in a fresh container, and each failing run starts with the documented policy in place | Disposable containers: Rocky Linux 8.10 for the glob form, Debian 13 for the regex form | With the documented policy the file is at `/etc/sudoers.d/10-epics-ioc` with owner `root:root` and mode `0440`; in the failing runs the SHA-256 of the file in place does not change |
 
-The size is four runs of T1, two for each form. A run made Incomplete by the environment runs once more alone. The containers have no active SELinux, so the SELinux commands of the section are not run.
+The size is five runs of T1: two for the regex form and three for the glob form. A run made Incomplete by the environment runs once more alone. The containers have no active SELinux, so the SELinux commands of the section are not run.
 
 ##### Verification Results
 
