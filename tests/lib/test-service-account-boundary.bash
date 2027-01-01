@@ -162,8 +162,9 @@ function test_service_account_boundary {
     SERVICE_ACCOUNT_DIR="${WORKSPACE}/service-account"
     if ! id "${SERVICE_ACCOUNT_MEMBER}" &>/dev/null \
         && ! compgen -G "${CONF_DIR}/ServiceAccount-*.conf" >/dev/null \
-        && useradd -M -N -G "${SYSTEM_GROUP}" "${SERVICE_ACCOUNT_MEMBER}" >/dev/null 2>&1; then
+        && useradd -r -M -N -G "${SYSTEM_GROUP}" "${SERVICE_ACCOUNT_MEMBER}" >/dev/null 2>&1; then
         SERVICE_ACCOUNT_CREATED_USER="${SERVICE_ACCOUNT_MEMBER}"
+        ACCOUNT_CREATED_NAMES+=("${SERVICE_ACCOUNT_MEMBER}")
         install -d -o root -g "${SYSTEM_GROUP}" -m 2770 "${SERVICE_ACCOUNT_DIR}"
         _service_account_write_agent
         chmod 0750 "${SERVICE_ACCOUNT_DIR}/agent"

@@ -44,6 +44,9 @@
 
 ### Fixed
 
+- The system lifecycle suite left the mail spool files of its test accounts on
+  Rocky Linux 8. It creates them as system accounts, which get none, and fails
+  when a run leaves a new one. (#174)
 - The manual installation of the sudoers policy wrote the file straight into
   `/etc/sudoers.d`, with no syntax check. Both forms of `docs/INSTALL.md` write
   a temporary file there, check it with `visudo -cf` and rename it into place,

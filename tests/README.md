@@ -904,12 +904,16 @@ delegation. No variable of the file may reach the unit, the journal must name
 the refused file and none of its content, and the unit must end as `failed`
 with status 186 without a further start.
 
-The system suite ends with step S39 from
+The system suite runs step S39 from
 `lib/test-service-account-boundary.bash`. A process inside a running IOC tries
 to stop another IOC through sudo, and to change, create, rename and remove a
 configuration. Each attempt must be refused and have no effect, after a member
 of `ioc` made the same attempts with success, and the process must be unable to
 gain privileges.
+
+The system suite ends with step S40. It removes the accounts that the run
+created and fails when `/var/spool/mail` holds a file of one of them that was
+not there before the run.
 
 | Entry point | When to run it | What the run needs |
 | :--- | :--- | :--- |

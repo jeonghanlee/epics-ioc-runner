@@ -219,10 +219,12 @@ function test_m10_system_reliability {
         return 0
     fi
     record_current_state PASS
-    useradd -M -N -s /usr/sbin/nologin "${M10_SERVICE_USER}"
+    useradd -r -M -N -s /usr/sbin/nologin "${M10_SERVICE_USER}"
     M10_SERVICE_USER_CREATED=1
-    useradd -M -N -G "${SYSTEM_GROUP}" -s /bin/bash "${M10_OPERATOR_USER}"
+    ACCOUNT_CREATED_NAMES+=("${M10_SERVICE_USER}")
+    useradd -r -M -N -G "${SYSTEM_GROUP}" -s /bin/bash "${M10_OPERATOR_USER}"
     M10_OPERATOR_USER_CREATED=1
+    ACCOUNT_CREATED_NAMES+=("${M10_OPERATOR_USER}")
     result="false"
     if [[ $(id -gn "${M10_SERVICE_USER}") != "${SYSTEM_GROUP}" ]]; then result="true"; fi
     verify_state "true" "${result}" "The service passwd primary group differs from the unit Group"

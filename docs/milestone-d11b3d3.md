@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M4 in `docs/milestone-d11b3d3.md` is Not started and Ready; its draft plan waits for acceptance. M7, M9 and M5, the work to be done before the next release (D20, D29), are Complete, and the release itself is not started.
+Next session entry point: M4 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan. M7, M9 and M5, the work to be done before the next release (D20, D29), are Complete, and the release itself is not started.
 
 ## Milestone
 
@@ -18,7 +18,7 @@ Next session entry point: M4 in `docs/milestone-d11b3d3.md` is Not started and R
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Complete | No | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results and the new check-identity pin has landed; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
-| M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Not started | Yes | D38, D39 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
+| M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | In progress | No | D38, D39 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Complete | No | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
@@ -27,7 +27,7 @@ Next session entry point: M4 in `docs/milestone-d11b3d3.md` is Not started and R
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Complete | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (10 Complete, 1 Not started).
+Milestone tally: 11 assigned work items (10 Complete, 1 In progress).
 
 ### Decisions
 
@@ -900,7 +900,7 @@ Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each c
 Origin: d11b3d3 / M4
 Identity History: none
 GitHub Issue: [#174](https://github.com/jeonghanlee/epics-ioc-runner/issues/174)
-Status: Not started
+Status: In progress
 
 ##### Summary
 
@@ -928,9 +928,9 @@ Out of scope: a mail spool file that an earlier run left, `tests/test-container-
 
 ##### Implementation Plan
 
-Plan Status: draft
-Plan Acceptance: none
-Implementation Authorization: none
+Plan Status: accepted
+Plan Acceptance: 2027-01-01
+Implementation Authorization: 2027-01-01
 Superseded Plan Artifacts: none
 
 1. In `tests/test-system-lifecycle.bash`, `tests/lib/test-m10-system.bash`, `tests/lib/test-environment-file-boundary.bash` and `tests/lib/test-service-account-boundary.bash`, create each account as a system account with `useradd -r`, six calls, which makes no mail spool file. Do not change the removals to `userdel -r`: it ends with status 12 when a file of an earlier account of the same name is there, and leaves that file. T1 closes it.
@@ -951,8 +951,10 @@ The size is four runs of T1 and one of T2. A run made Incomplete by the environm
 
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | Not run | Rocky Linux 8.10 and Debian 13 systemd containers | Pending | none |
-| T2 | Not run | Development host | Pending | none |
+| T1 | 2027-01-01T02:54Z to 02:55Z (2026-12-31 18:54 to 18:55 PST) | Rocky Linux 8.10 and Debian 13 systemd containers, `procServ` 2.9.0-dev, installed runner | Passed | On Rocky Linux 8.10 with the account creation as it was, only `system-lifecycle.S40.no-new-mail-spool-file` failed, 423 of 424 checks passing, and six new files were left. With the changed creation all 424 checks passed and no file was left; with a file of an earlier account already there for each of the six names, all 424 passed and the six files stayed unchanged. On Debian 13 all 424 passed |
+| T2 | 2027-01-01 (2026-12-31 PST) | Development host | Passed | The catalog reports 424 checks and 41 steps, as `tests/reporting-counts.csv` holds |
+
+The six accounts run as system accounts in every step of the suite. SHA-256 of the changed files in T1: `tests/test-system-lifecycle.bash` `570887c41e97a38d94fc7c05e05912fabca0783338bfcff369c0d6cb5435bd70`, `tests/lib/test-m10-system.bash` `107b203565646a66bd9cb04af574c4fd8b94918e6e863877507e817105137902`, `tests/lib/test-environment-file-boundary.bash` `a03ea6e9c8943f25714ee968f3d34baf6d22c54e17af04b6a370b6e6297a5962` and `tests/lib/test-service-account-boundary.bash` `baa1413de23fcf8be1a25bf0059146e2d30552cd14ebf6e977dc863906a0a797`.
 
 ##### Closure Evidence
 

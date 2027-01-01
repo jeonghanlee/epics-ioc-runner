@@ -109,8 +109,9 @@ function test_environment_file_boundary {
     # An existing account, configuration or site file is not ours to replace.
     if ! id "${ENVIRONMENT_FILE_MEMBER}" &>/dev/null \
         && [[ ! -e "${conf}" && ! -L "${conf}" && ! -e "${site_env}" && ! -L "${site_env}" ]] \
-        && useradd -M -N -G "${SYSTEM_GROUP}" "${ENVIRONMENT_FILE_MEMBER}" >/dev/null 2>&1; then
+        && useradd -r -M -N -G "${SYSTEM_GROUP}" "${ENVIRONMENT_FILE_MEMBER}" >/dev/null 2>&1; then
         ENVIRONMENT_FILE_CREATED_USER="${ENVIRONMENT_FILE_MEMBER}"
+        ACCOUNT_CREATED_NAMES+=("${ENVIRONMENT_FILE_MEMBER}")
         printf '%s\n' "IOC_USER=${SYSTEM_USER}" "IOC_GROUP=${SYSTEM_GROUP}" IOC_CHDIR=/ \
             "IOC_PORT=unix:${SYSTEM_USER}:${SYSTEM_GROUP}:0660:/run/procserv/${ENVIRONMENT_FILE_IOC}/control" \
             IOC_CMD=/usr/bin/sleep IOC_ARGS=infinity > "${WORKSPACE}/environment-file-regular"

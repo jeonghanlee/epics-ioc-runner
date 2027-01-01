@@ -239,6 +239,7 @@ environment_file_catalog S38 SYSTEM_CATALOG_ROWS
 # shellcheck source=tests/lib/test-service-account-boundary.bash
 source "$(dirname "${BASH_SOURCE[0]}")/lib/test-service-account-boundary.bash"
 service_account_catalog S39 SYSTEM_CATALOG_ROWS
+SYSTEM_CATALOG_ROWS+=("S40|system-lifecycle.S40.no-new-mail-spool-file|BEHAVIOR|real-path")
 
 # Resolve the ioc-runner binary under test. IOC_RUNNER_TEST_MODE selects
 # the binary origin; the unset default is the source tree, matching the
@@ -276,6 +277,10 @@ declare -g SYSTEM_LOG_DIR="${IOC_RUNNER_SYSTEM_LOG_DIR:-/var/log/procserv}"
 declare -g SUDOERS_FILE_PATH="/etc/sudoers.d/10-epics-ioc"
 declare -g T5_CREATED_USER=""
 declare -g T1_CREATED_USER=""
+# The accounts that the run creates, and the mail spool files present before it.
+declare -g -a ACCOUNT_CREATED_NAMES=()
+declare -g MAIL_SPOOL_DIR="/var/spool/mail"
+declare -g MAIL_SPOOL_AT_START=""
 declare -gr RESTART_PROBE_IOC_NAME="RestartProbeIOC-SYS"
 declare -gr CONF_PARSER_PROBE_IOC_NAME="ConfParserProbeIOC-SYS"
 declare -gr IOC_READY_MARKER="All initialization complete"
@@ -369,7 +374,7 @@ function initialize_reporting {
     local -a step_ids=(P00)
     local index=0
 
-    for ((index = 1; index <= 39; index += 1)); do
+    for ((index = 1; index <= 40; index += 1)); do
         printf -v step_id 'S%02d' "${index}"
         step_ids+=("${step_id}")
     done
@@ -1890,8 +1895,9 @@ function test_detection_without_journal {
         return 0
     fi
     record_current_state PASS
-    useradd -M -N -G "${SYSTEM_GROUP}" "${operator}" >/dev/null 2>&1
+    useradd -r -M -N -G "${SYSTEM_GROUP}" "${operator}" >/dev/null 2>&1
     T1_CREATED_USER="${operator}"
+    ACCOUNT_CREATED_NAMES+=("${operator}")
 
     # The whole point: ioc member (sudoers gate reachable) but no systemd-journal.
     local op_groups in_ioc="false" in_journal="false"
@@ -2238,8 +2244,9 @@ function test_permission_enforcement {
         return 0
     fi
     record_current_state PASS
-    useradd -M -N "${nonioc_user}" >/dev/null 2>&1
+    useradd -r -M -N "${nonioc_user}" >/dev/null 2>&1
     T5_CREATED_USER="${nonioc_user}"
+    ACCOUNT_CREATED_NAMES+=("${nonioc_user}")
 
     # Guard: the test account must not be an ioc-group member, or the gate check
     # below would be meaningless.
@@ -2769,6 +2776,34 @@ function test_site_env_layer {
     rm -f "${site_env}"
 }
 
+# Removes every account that the run created and reports a mail spool file of
+# one of them that was not there before the run.
+function test_account_mail_spool {
+    local step="$1"
+    local name left="" clean="true"
+
+    print_divider
+    _log "INFO" "STEP ${step}: Mail Spool Files of the Test Accounts"
+    print_sub_divider
+
+    _cleanup_m10_system || clean="false"
+    _environment_file_cleanup
+    _service_account_cleanup
+    for name in "${ACCOUNT_CREATED_NAMES[@]}"; do
+        if id "${name}" &>/dev/null; then
+            userdel "${name}" >/dev/null 2>&1 || clean="false"
+        fi
+        if [[ -e "${MAIL_SPOOL_DIR}/${name}" ]] && ! grep -qxF "${name}" <<< "${MAIL_SPOOL_AT_START}"; then
+            left+=" ${name}"
+        fi
+    done
+    if [[ -n "${left}" ]]; then
+        _log "ERROR" "Mail spool files left in ${MAIL_SPOOL_DIR}:${left}"
+        clean="false"
+    fi
+    verify_state "true" "${clean}" "The run leaves no new mail spool file of its accounts"
+}
+
 function run_all_tests {
     local -a pipeline=(
         "verify_infrastructure"
@@ -2810,6 +2845,7 @@ function run_all_tests {
         "test_loader_lines"
         "test_environment_file_boundary"
         "test_service_account_boundary"
+        "test_account_mail_spool"
     )
 
     local step=1
@@ -2823,6 +2859,7 @@ function run_all_tests {
         return
     fi
     probe_optional_dependencies
+    MAIL_SPOOL_AT_START=$(ls -A "${MAIL_SPOOL_DIR}/" 2>/dev/null || true)
 
     # Record which ioc-runner binary this run exercises, so captured
     # output shows whether the installed or source-tree binary ran. A

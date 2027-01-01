@@ -377,3 +377,11 @@ On a host that already has the account or a configuration of the step,
 - `system-lifecycle.S39.conf-remove-refused` | `BEHAVIOR` | `real-path` | The IOC cannot remove a configuration.
 - `system-lifecycle.S39.no-new-privileges` | `BEHAVIOR` | `real-path` | `NoNewPrivs` of the IOC process is `1`.
 - `system-lifecycle.S39.cleanup` | `BEHAVIOR` | `real-path` | The step leaves no configuration, account or active unit.
+
+## S40 - Mail spool files of the test accounts
+
+The suite creates its accounts as system accounts and records their names. The
+step removes every account that the run created and looks in `/var/spool/mail`
+for a file of one of them that was not there before the run. This 1 check is:
+
+- `system-lifecycle.S40.no-new-mail-spool-file` | `BEHAVIOR` | `real-path` | The run leaves no new mail spool file of its accounts.
