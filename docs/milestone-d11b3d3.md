@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M5 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan. It is the work that remains before the next release (D20, D29). M4 is Blocked on G2.
+Next session entry point: M7, M9 and M5 in `docs/milestone-d11b3d3.md`, the work to be done before the next release (D20, D29), are Complete. M4 is Blocked on G2. The release itself is not started.
 
 ## Milestone
 
@@ -19,7 +19,7 @@ Next session entry point: M5 in `docs/milestone-d11b3d3.md` is In progress under
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Complete | No | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results and the new check-identity pin has landed; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
-| M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | In progress | No | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
+| M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Complete | No | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
@@ -27,7 +27,7 @@ Next session entry point: M5 in `docs/milestone-d11b3d3.md` is In progress under
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (8 Complete, 1 In progress, 1 Blocked, 1 Open).
+Milestone tally: 11 assigned work items (9 Complete, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -967,7 +967,7 @@ Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026
 Origin: d11b3d3 / M5
 Identity History: none
 GitHub Issue: [#175](https://github.com/jeonghanlee/epics-ioc-runner/issues/175)
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -1017,17 +1017,18 @@ Each block was taken from `docs/INSTALL.md` (SHA-256 `15a1fb6e2632d20c90834c860a
 
 ##### Closure Evidence
 
-- none
+- The change landed as commit `796f68ef4d78c698c57b5cc1a656c2d2da5f7eb0` on `master`. Observed at 2027-01-01T01:28Z (2026-12-31 17:28 PST): after `git fetch`, `git branch -r --contains 796f68ef4d78c698c57b5cc1a656c2d2da5f7eb0` named `origin/master`, and both Actions runs of that commit had succeeded. GitHub closed #175 at 2027-01-01T00:52:00Z (2026-12-31 16:52:00 PST).
+- T1 passed, `CHANGELOG.md` states the change, and the repository change has landed.
 
 ##### GitHub Projection
 
 Title: Check the sudoers policy of the manual installation before it is placed
 Labels: P2-medium, area/install, area/permissions, docs
 GitHub Milestone: Backlog
-Observed State: open
+Observed State: closed
 Observed Labels: P2-medium, area/install, area/permissions, docs
 Observed Milestone: Backlog
-Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:03Z (2026-12-30 00:21:03 PST)
+Last Compared: 2027-01-01T01:28Z (2026-12-31 17:28 PST); remote update time 2027-01-01T00:52:00Z (2026-12-31 16:52:00 PST)
 
 #### M6 - Keep root-only file content out of the IOC environment
 
