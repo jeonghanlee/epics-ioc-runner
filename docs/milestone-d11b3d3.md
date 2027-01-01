@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M7, M9 and M5 in `docs/milestone-d11b3d3.md`, the work to be done before the next release (D20, D29), are Complete. M4 is Blocked on G2. The release itself is not started.
+Next session entry point: M4 in `docs/milestone-d11b3d3.md` is Not started and Ready; its draft plan waits for acceptance. M7, M9 and M5, the work to be done before the next release (D20, D29), are Complete, and the release itself is not started.
 
 ## Milestone
 
@@ -18,16 +18,16 @@ Next session entry point: M7, M9 and M5 in `docs/milestone-d11b3d3.md`, the work
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Complete | No | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results and the new check-identity pin has landed; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
-| M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
+| M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Not started | Yes | D38, D39 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Complete | No | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
 | M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Complete | No | D29, D34, D37 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
-| G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
+| G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Complete | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (9 Complete, 1 Blocked, 1 Open).
+Milestone tally: 11 assigned work items (10 Complete, 1 Not started).
 
 ### Decisions
 
@@ -70,6 +70,8 @@ Milestone tally: 11 assigned work items (9 Complete, 1 Blocked, 1 Open).
 | D35 | For a member, `install` also computes whether the user of the unit can pass every directory on the path of `site.env` and of the target of a link, instead of leaving links out of the refusal of D32. | 2026-12-30 |
 | D36 | When `site.env` is a link whose target the caller cannot reach, `install` refuses and says so, also when the service account can read the target. The caller cannot tell a missing target from a closed one, and naming a missing one at `install` comes before keeping the earlier result. | 2026-12-30 |
 | D37 | In container mode, setup brings the configurations that already exist to `root:ioc` with mode `0640`, as it restricts them in system mode. `install` changes only the file that it writes. | 2026-12-31 |
+| D38 | The account cleanup check of M4 runs in a systemd container of Rocky Linux 8.10 and of Debian 13, not on a consumer. It judges only the files that the suite leaves after it removes its accounts. | 2027-01-01 |
+| D39 | The system lifecycle suite checks at its end that no mail spool file of an account that the run created is left. The check-identity pin is set at the next Gate run. | 2027-01-01 |
 
 ### Milestone Details
 
@@ -898,7 +900,7 @@ Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each c
 Origin: d11b3d3 / M4
 Identity History: none
 GitHub Issue: [#174](https://github.com/jeonghanlee/epics-ioc-runner/issues/174)
-Status: Blocked
+Status: Not started
 
 ##### Summary
 
@@ -908,19 +910,21 @@ Observed at 2026-12-27T09:08Z (2026-12-27 01:08 PST) in a disposable Rocky Linux
 
 ##### Scope
 
-The removal of the accounts that the system lifecycle suite creates, in `tests/test-system-lifecycle.bash`, `tests/lib/test-m10-system.bash`, `tests/lib/test-environment-file-boundary.bash` and `tests/lib/test-service-account-boundary.bash`, takes their mail spool files with it. An account that existed before the run stays in place.
+The system lifecycle suite creates its accounts without a mail spool file, in `tests/test-system-lifecycle.bash`, `tests/lib/test-m10-system.bash`, `tests/lib/test-environment-file-boundary.bash` and `tests/lib/test-service-account-boundary.bash`. An account and a mail spool file that existed before the run stay in place.
 
-Out of scope: `tests/test-container-lifecycle.bash`, whose `useradd -r` account gets no mail spool file (Summary), and the probe accounts of `S06`.
+Out of scope: a mail spool file that an earlier run left, `tests/test-container-lifecycle.bash`, whose `useradd -r` account gets no mail spool file (Summary), and the probe accounts of `S06`.
 
 ##### Completion Criteria
 
-- After a run of the system lifecycle suite on Rocky Linux 8.10, `/var/spool/mail` holds no file for an account that the run created, and the suite before the change is seen leaving one.
+- After a run of the system lifecycle suite on Rocky Linux 8.10, `/var/spool/mail` holds no file, for an account that the run created, that was not there before the run, and the suite before the change is seen leaving one.
 - `REPORT_CATALOG_ONLY=1` of the suite reports the counts of `tests/reporting-counts.csv`.
+- On Rocky Linux 8.10 the suite reports a failure when it leaves such a file.
 - The repository change has landed.
 
 ##### Dependencies And Decisions
 
-- G2: the Rocky Linux 8.10 consumer of T1; resume as Not started.
+- D38: where the check runs. G2 is no longer needed.
+- D39: the check at the end of the suite, and the pin.
 
 ##### Implementation Plan
 
@@ -929,23 +933,25 @@ Plan Acceptance: none
 Implementation Authorization: none
 Superseded Plan Artifacts: none
 
-1. Remove each account that the suite created with `userdel -r`; T1 closes it.
-2. Run T1 and T2 and record them under Verification Results.
+1. In `tests/test-system-lifecycle.bash`, `tests/lib/test-m10-system.bash`, `tests/lib/test-environment-file-boundary.bash` and `tests/lib/test-service-account-boundary.bash`, create each account as a system account with `useradd -r`, six calls, which makes no mail spool file. Do not change the removals to `userdel -r`: it ends with status 12 when a file of an earlier account of the same name is there, and leaves that file. T1 closes it.
+2. Record at the start of the run the files of `/var/spool/mail` and the name of each account that the run creates, and add a last step that runs the account removals and then checks that no file for a recorded name is there that was not there at the start. T1 closes it.
+3. Set the counts of `system-lifecycle` in `tests/reporting-counts.csv` and `tests/SYSTEM_LIFECYCLE_INVENTORY.md`, one check and one step more, and add a `CHANGELOG.md` entry. T2 closes the counts.
+4. Run T1 and T2 and record them under Verification Results.
 
 ##### Test Plan
 
 | Label | Layer | Method | Environment | Expected Result |
 | --- | --- | --- | --- | --- |
-| T1 | Reproduction and fix | Two runs of the system lifecycle suite, with the suite before the change and with the changed suite, `/var/spool/mail` listed before and after each; the files that the first run left are removed before the second run | Rocky Linux 8.10 consumer of G2 with the system infrastructure, prepared as `gate/RUNBOOK.md` describes | The first run leaves a mail spool file for an account that it created; the second leaves none |
+| T1 | Reproduction and fix | The system lifecycle suite with the new check over the account creation as it was, over the changed creation, and over the changed creation with a mail spool file of an earlier account already there for each account name of the suite | Rocky Linux 8.10 systemd container for the three runs, Debian 13 systemd container for the changed tree | On Rocky Linux 8.10 the first run fails the new check and no other; the second and the third pass every check, and the third leaves the earlier files as they were. On Debian 13 the changed tree passes |
 | T2 | Catalog | `REPORT_CATALOG_ONLY=1 bash tests/test-system-lifecycle.bash` on the changed file | Development host | The counts that `tests/reporting-counts.csv` holds |
 
-The size is two runs of T1 and one of T2. Two reruns are part of it: a run made Incomplete by the environment runs once more alone, and T1 runs again when `tests/test-system-lifecycle.bash` or `tests/lib/test-m10-system.bash` changes after it.
+The size is four runs of T1 and one of T2. A run made Incomplete by the environment runs once more alone, and T1 runs again when a changed test file changes after it.
 
 ##### Verification Results
 
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | Not run | Rocky Linux 8.10 consumer | Pending | none |
+| T1 | Not run | Rocky Linux 8.10 and Debian 13 systemd containers | Pending | none |
 | T2 | Not run | Development host | Pending | none |
 
 ##### Closure Evidence
@@ -1866,7 +1872,7 @@ Observed at 2026-12-27T04:46Z (2026-12-26 20:46 PST) over `ssh` as the consumer 
 
 Origin: d11b3d3 / G2
 GitHub Issue: none
-Status: Open
+Status: Complete
 
 ##### Summary
 
@@ -1884,7 +1890,7 @@ T1 of M4 runs on a Rocky Linux 8.10 consumer of its own, with the system infrast
 
 ##### Closure Evidence
 
-- none
+- Retired on 2027-01-01 by D38: M4 runs its check in containers. No consumer was requested, and the completion criterion of this gate is waived.
 
 ## Backlog
 
