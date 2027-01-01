@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M4 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan. M7, M9 and M5, the work to be done before the next release (D20, D29), are Complete, and the release itself is not started.
+Next session entry point: every work item assigned in `docs/milestone-d11b3d3.md` is Complete. The release itself is not started; the check-identity pin of `gate/drivers/control/suites.bash` is set at the next Gate run (D39). M10 is in the Backlog.
 
 ## Milestone
 
@@ -18,7 +18,7 @@ Next session entry point: M4 in `docs/milestone-d11b3d3.md` is In progress under
 | M1 | Limit sudoers delegation to IOC units | Milestone | Complete | No | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | The series gives the predicted results on the three sudo version bands and the repository change has landed; [detail](#m1---limit-sudoers-delegation-to-ioc-units) |
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Complete | No | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results and the new check-identity pin has landed; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
-| M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | In progress | No | D38, D39 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
+| M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Complete | No | D38, D39 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
 | M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Complete | No | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
@@ -27,7 +27,7 @@ Next session entry point: M4 in `docs/milestone-d11b3d3.md` is In progress under
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Complete | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (10 Complete, 1 In progress).
+Milestone tally: 11 assigned work items (11 Complete).
 
 ### Decisions
 
@@ -900,7 +900,7 @@ Observed at 2026-12-26T23:41Z (2026-12-26 15:41 PST) with Docker 29.10.2. Each c
 Origin: d11b3d3 / M4
 Identity History: none
 GitHub Issue: [#174](https://github.com/jeonghanlee/epics-ioc-runner/issues/174)
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -958,17 +958,18 @@ The six accounts run as system accounts in every step of the suite. SHA-256 of t
 
 ##### Closure Evidence
 
-- none
+- The change landed as commit `c063af039f2be9260d2ac944866caf07ad608b14` on `master`. Observed at 2027-01-01T06:14Z (2026-12-31 22:14 PST): after `git fetch`, `git branch -r --contains c063af039f2be9260d2ac944866caf07ad608b14` named `origin/master`, and both Actions runs of that commit had succeeded. GitHub closed #174 at 2027-01-01T06:13:44Z (2026-12-31 22:13:44 PST).
+- T1 and T2 passed, `CHANGELOG.md` states the change, and the repository change has landed.
 
 ##### GitHub Projection
 
 Title: Leave no mail spool file behind from the system lifecycle suite
 Labels: P3-low, bug, tests
 GitHub Milestone: Backlog
-Observed State: open
+Observed State: closed
 Observed Labels: P3-low, bug, tests
 Observed Milestone: Backlog
-Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026-12-30T08:21:00Z (2026-12-30 00:21:00 PST)
+Last Compared: 2027-01-01T06:14Z (2026-12-31 22:14 PST); remote update time 2027-01-01T06:13:44Z (2026-12-31 22:13:44 PST)
 
 #### M5 - Check the sudoers policy of the manual installation before it is placed
 
