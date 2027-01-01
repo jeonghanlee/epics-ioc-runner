@@ -383,7 +383,8 @@ regex form below, which accepts the runner's IOC-name syntax:
 SYSTEMCTL_BIN="/usr/bin/systemctl"
 NAME_FIRST_CHARS="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"
 
-cat <<EOF > /etc/sudoers.d/10-epics-ioc
+TMP_POLICY="$(mktemp /etc/sudoers.d/.10-epics-ioc.XXXXXX)" &&
+cat <<EOF > "${TMP_POLICY}" &&
 %ioc, !ioc-srv ALL=(root:!ALL) NOPASSWD: ${SYSTEMCTL_BIN} ^start epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^stop epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^restart epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
@@ -392,13 +393,19 @@ cat <<EOF > /etc/sudoers.d/10-epics-ioc
                                ${SYSTEMCTL_BIN} ^disable epics-@[${NAME_FIRST_CHARS}][${NAME_FIRST_CHARS}-]{0,63}\\.service\$, \\
                                ${SYSTEMCTL_BIN} ^daemon-reload\$
 EOF
-
-chmod 0440 /etc/sudoers.d/10-epics-ioc
+visudo -cf "${TMP_POLICY}" &&
+chmod 0440 "${TMP_POLICY}" &&
+mv -f "${TMP_POLICY}" /etc/sudoers.d/10-epics-ioc
 
 # Required when SELinux is active
 /usr/sbin/restorecon /etc/sudoers.d/10-epics-ioc
 /usr/sbin/matchpathcon -V /etc/sudoers.d/10-epics-ioc
 ```
+
+The block writes the policy to a temporary file, checks it with `visudo -cf`,
+and renames it into place. When a step fails, the policy in place does not
+change. The temporary file can remain in `/etc/sudoers.d`; its name holds a
+dot, so sudo does not read it. Remove it after you correct the cause.
 
 The policy writes the name characters one at a time. Do not shorten the list
 to a range such as `A-Z`, because sudo reads a range by locale. The run-as
@@ -409,9 +416,21 @@ group, so an IOC holds no delegation.
 On hosts with sudo < 1.9.10, the deployment script writes the glob form: one
 glob entry per verb, followed by two negated entries.
 `policy/10-epics-ioc_rocky8_example` in the source tree holds these entries.
-To deploy the form by hand, copy that file to `/etc/sudoers.d/10-epics-ioc`
-and apply the mode and SELinux steps above. Keep the negated entries after
-the verb entries, because sudo uses the last matching entry.
+To deploy the form by hand, run this block from the top of the source tree:
+```bash
+TMP_POLICY="$(mktemp /etc/sudoers.d/.10-epics-ioc.XXXXXX)" &&
+cat policy/10-epics-ioc_rocky8_example > "${TMP_POLICY}" &&
+visudo -cf "${TMP_POLICY}" &&
+chmod 0440 "${TMP_POLICY}" &&
+mv -f "${TMP_POLICY}" /etc/sudoers.d/10-epics-ioc
+
+# Required when SELinux is active
+/usr/sbin/restorecon /etc/sudoers.d/10-epics-ioc
+/usr/sbin/matchpathcon -V /etc/sudoers.d/10-epics-ioc
+```
+
+Keep the negated entries after the verb entries, because sudo uses the last
+matching entry.
 
 > Preserve the single space between each verb and its unit pattern. Sudo
 > matches the regex against the literal argument string.

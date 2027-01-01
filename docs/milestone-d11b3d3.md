@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M5 in `docs/milestone-d11b3d3.md` is Not started and Ready. M7 and M9 are Complete, and M5 is the work that remains before the next release (D20, D29). The issues of M7 and M9 are still open. M4 is Blocked on G2.
+Next session entry point: M5 in `docs/milestone-d11b3d3.md` is In progress under its accepted plan. It is the work that remains before the next release (D20, D29). M4 is Blocked on G2.
 
 ## Milestone
 
@@ -19,7 +19,7 @@ Next session entry point: M5 in `docs/milestone-d11b3d3.md` is Not started and R
 | M2 | Accept the delegation boundary on the Gate consumer pair | Milestone | Complete | No | M1, G1, D1, D5, D6, D10 | The six acceptance runs give the expected results and the new check-identity pin has landed; [detail](#m2---accept-the-delegation-boundary-on-the-gate-consumer-pair) |
 | M3 | Keep the local lifecycle suite running without logrotate | Milestone | Complete | No | | The suite goes on past its dependency probe on a host without logrotate and the repository change has landed; [detail](#m3---keep-the-local-lifecycle-suite-running-without-logrotate) |
 | M4 | Leave no mail spool file behind from the system lifecycle suite | Milestone | Blocked | No | G2 | A run of the suite on Rocky Linux 8.10 leaves no mail spool file and the repository change has landed; [detail](#m4---leave-no-mail-spool-file-behind-from-the-system-lifecycle-suite) |
-| M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | Not started | Yes | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
+| M5 | Check the sudoers policy of the manual installation before it is placed | Milestone | In progress | No | | Both manual forms check the file before it is placed and the repository change has landed; [detail](#m5---check-the-sudoers-policy-of-the-manual-installation-before-it-is-placed) |
 | M6 | Keep root-only file content out of the IOC environment | Milestone | Complete | No | D1, D14, D15, D16, D17, D18, D19, D21 | No variable of a root-only file linked into `/etc/procServ.d` reaches a process of an IOC unit and the repository change has landed; [detail](#m6---keep-root-only-file-content-out-of-the-ioc-environment) |
 | M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
@@ -27,7 +27,7 @@ Next session entry point: M5 in `docs/milestone-d11b3d3.md` is Not started and R
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Open | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (8 Complete, 1 Not started, 1 Blocked, 1 Open).
+Milestone tally: 11 assigned work items (8 Complete, 1 In progress, 1 Blocked, 1 Open).
 
 ### Decisions
 
@@ -967,7 +967,7 @@ Last Compared: 2026-12-30T08:21Z (2026-12-30 00:21 PST); remote update time 2026
 Origin: d11b3d3 / M5
 Identity History: none
 GitHub Issue: [#175](https://github.com/jeonghanlee/epics-ioc-runner/issues/175)
-Status: Not started
+Status: In progress
 
 ##### Summary
 
@@ -982,6 +982,7 @@ Out of scope: the policy text, the setup script and the other manual steps of th
 ##### Completion Criteria
 
 - Both manual forms run `visudo -cf` on the file before it is placed at `/etc/sudoers.d/10-epics-ioc`. When the file cannot be written or fails the check, nothing is placed there and an existing policy stays unchanged.
+- `CHANGELOG.md` states the change.
 - The repository change has landed.
 
 ##### Dependencies And Decisions
@@ -990,27 +991,29 @@ Out of scope: the policy text, the setup script and the other manual steps of th
 
 ##### Implementation Plan
 
-Plan Status: draft
-Plan Acceptance: none
-Implementation Authorization: none
+Plan Status: accepted
+Plan Acceptance: 2026-12-31
+Implementation Authorization: 2026-12-31
 Superseded Plan Artifacts: none
 
-1. Make each manual form of the section put the policy in a temporary file, check it with `visudo -cf` and place it, the three joined with `&&`, so that a failed copy or check places nothing: `visudo -cf` passes an empty file. T1 closes it.
+1. Make each manual form of the section write the policy to a temporary file in `/etc/sudoers.d` whose name holds a dot, which sudo does not read, check it with `visudo -cf`, set its mode and rename it over `/etc/sudoers.d/10-epics-ioc` with `mv`, the steps joined with `&&`, so that a failed step leaves the policy in place. Both are needed: `visudo -cf` passes an empty file, and a copy onto full storage truncates its destination. Add an entry to `CHANGELOG.md`. T1 closes it.
 2. Run T1 and record it under Verification Results.
 
 ##### Test Plan
 
 | Label | Layer | Method | Environment | Expected Result |
 | --- | --- | --- | --- | --- |
-| T1 | Documented steps | The commands of each form of the changed section, pasted as written into a shell without `set -e`: with the documented policy; with one syntax error added to the policy text; and, for the glob form, with a copy that fails because its source is absent. Each run is in a fresh container, and each failing run starts with the documented policy in place | Disposable containers: Rocky Linux 8.10 for the glob form, Debian 13 for the regex form | With the documented policy the file is at `/etc/sudoers.d/10-epics-ioc` with owner `root:root` and mode `0440`; in the failing runs the SHA-256 of the file in place does not change |
+| T1 | Documented steps | The commands of each form of the changed section, pasted as written into a shell without `set -e`: with the documented policy; with one syntax error added to the policy text; with storage of `/etc/sudoers.d` that has no room for the new file; and, for the glob form, with a copy that fails because its source is absent. Each run is in a fresh container, and each failing run starts with the documented policy in place | Disposable containers: Rocky Linux 8.10 for the glob form, Debian 13 for the regex form | With the documented policy the file is at `/etc/sudoers.d/10-epics-ioc` with owner `root:root` and mode `0440`; in the failing runs the SHA-256 of the file in place does not change |
 
-The size is five runs of T1: two for the regex form and three for the glob form. A run made Incomplete by the environment runs once more alone. The containers have no active SELinux, so the SELinux commands of the section are not run.
+The size is seven runs of T1: three for the regex form and four for the glob form. A run made Incomplete by the environment runs once more alone. The containers have no active SELinux, so each block is pasted without its two SELinux commands.
 
 ##### Verification Results
 
 | Label | Observed At | Environment | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | Not run | Rocky Linux 8.10 and Debian 13 containers | Pending | none |
+| T1 | 2026-12-31T23:35Z (2026-12-31 15:35 PST) | The `debian13-epics` image with sudo 1.9.16p2 for the regex form and the `rocky8-epics` image, Rocky Linux 8.10 with sudo 1.9.5p2, for the glob form | Passed | All seven runs. With the documented policy each form placed a file with owner `root:root` and mode `0440` that `visudo -cf` accepts, with the entries of the example of that platform, and left no temporary file. In the runs with a syntax error, with storage of `/etc/sudoers.d` without room and, for the glob form, without its source file, the SHA-256 of the file in place did not change |
+
+Each block was taken from `docs/INSTALL.md` (SHA-256 `15a1fb6e2632d20c90834c860a7a237d17d87caf5946cfaab3d081a44921e437`) without its two SELinux commands and fed to an interactive `bash` without `set -e`, in which the shell of root on Rocky Linux 8.10 defines `cp` and `mv` with `-i`. The reasons of the failing runs were a syntax error of `visudo`, `No space left on device` and `No such file or directory`.
 
 ##### Closure Evidence
 
@@ -1415,10 +1418,10 @@ The test files of T3 changed with these commits. SHA-256 at `86b4bce`: `tests/te
 Title: Make setup and install name what cannot start
 Labels: P2-medium, area/install, enhancement
 GitHub Milestone: Backlog
-Observed State: open
+Observed State: closed
 Observed Labels: P2-medium, area/install, enhancement
 Observed Milestone: Backlog
-Last Compared: 2026-12-31T01:56Z (2026-12-30 17:56 PST); remote update time 2026-12-31T01:56:44Z (2026-12-30 17:56:44 PST)
+Last Compared: 2026-12-31T23:13:40Z (2026-12-31 15:13:40 PST); remote update time 2026-12-31T23:13:40Z (2026-12-31 15:13:40 PST)
 
 #### M8 - Keep an IOC from controlling and reconfiguring other IOCs
 
@@ -1809,10 +1812,10 @@ Runs of T1 and T2 at 2026-12-31T02:43Z to 02:48Z (2026-12-30 18:43 to 18:48 PST)
 Title: Keep an IOC of a container from reconfiguring other IOCs
 Labels: P2-medium, area/install, area/permissions, bug
 GitHub Milestone: Backlog
-Observed State: open
+Observed State: closed
 Observed Labels: P2-medium, area/install, area/permissions, bug
 Observed Milestone: Backlog
-Last Compared: 2026-12-31T05:52Z (2026-12-30 21:52 PST); remote update time 2026-12-31T03:55:05Z (2026-12-30 19:55:05 PST)
+Last Compared: 2026-12-31T23:13:45Z (2026-12-31 15:13:45 PST); remote update time 2026-12-31T23:13:45Z (2026-12-31 15:13:45 PST)
 
 #### G1 - Gate consumers for the acceptance runs
 

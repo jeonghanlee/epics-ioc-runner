@@ -44,6 +44,10 @@
 
 ### Fixed
 
+- The manual installation of the sudoers policy wrote the file straight into
+  `/etc/sudoers.d`, with no syntax check. Both forms of `docs/INSTALL.md` write
+  a temporary file there, check it with `visudo -cf` and rename it into place,
+  so that a failed step leaves the policy in place. (#175)
 - Setup chooses the form of the sudoers policy by the version of sudo in every
   locale. Under a locale whose sudo text is translated, it installed the form
   for older versions. (#173)
