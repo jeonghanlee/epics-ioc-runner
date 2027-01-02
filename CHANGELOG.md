@@ -47,6 +47,12 @@
 - The system lifecycle suite left the mail spool files of its test accounts on
   Rocky Linux 8. It creates them as system accounts, which get none, and fails
   when a run leaves a new one. (#174)
+- The mutation series of the environment file checks stopped at its first
+  changed row, because a line added to the unit had moved the text that the
+  row replaces. That driver and the driver of the service account series end
+  such a row as incomplete and install nothing, and step `S28` of the source
+  regression suite fails when a row of the four series no longer applies to
+  the tree. (#179)
 - The manual installation of the sudoers policy wrote the file straight into
   `/etc/sudoers.d`, with no syntax check. Both forms of `docs/INSTALL.md` write
   a temporary file there, check it with `visudo -cf` and rename it into place,

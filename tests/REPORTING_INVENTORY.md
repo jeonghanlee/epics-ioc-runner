@@ -41,9 +41,18 @@ verdict for each row. It owns no product check ID and emits no shared record.
 `run-service-account-series.bash` is the mutation series of step S39 of the
 system lifecycle suite, of the ACL checks of S02 of the infrastructure suite,
 and of the checks of S16, S19 and S22 of the source regression suite that
-concern the service account. It changes a copy of the tree or an ACL entry of a
+concern the service account; its rows A1 to A4 prove the checks of step S28
+of that suite. It changes a copy of the tree or an ACL entry of a
 disposable host, reads the machine records of one suite for each row, and
 reports one verdict. It owns no product check ID and emits no shared record.
+
+Each of these drivers and `run-container-conf-series.bash` also accepts
+`--check-rows`: it applies every row that changes the tree to a copy of the
+tree, or builds the policy file of every run in the sudoers boundary driver,
+runs no suite, and prints one line `ROWS series=<name> applied=<n> host=<k>`.
+`<n>` is the number of rows that applied, and `<k>` the number of rows that
+change an installed host, which the option counts and does not check. Step
+S28 of the source regression suite reads that line.
 
 ## Fixed-Vector Rules
 

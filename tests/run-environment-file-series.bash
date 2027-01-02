@@ -17,9 +17,15 @@
 #
 # Usage:
 #   bash tests/run-environment-file-series.bash --out <new directory> [--row <id>]...
+#   bash tests/run-environment-file-series.bash --check-rows
+#
+# --check-rows applies the change of every row to a copy of this tree below
+# work/tmp and runs nothing: no setup, no suite, and no privilege. It prints
+# "ROWS series=environment-file applied=<n> host=0" and ends with status 0 only
+# when every change applied. Step S28 of the source regression suite runs it.
 #
 # Exit status: 0 every row as predicted, 1 a row differs from its prediction,
-# 2 a row is incomplete, 64 usage.
+# 2 a row is incomplete or a change does not apply, 64 usage.
 
 set -euo pipefail
 
@@ -27,6 +33,9 @@ declare -g REPO_TOP
 REPO_TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly S="system-lifecycle"
 readonly -a ROW_IDS=(R0 R1 R2 R3 R4 R5)
+# Rows that change nothing.
+readonly -a UNCHANGED_ROWS=(R0)
+readonly SERIES_NAME="environment-file"
 
 # Checks that must fail, sorted, one line for each row.
 readonly -A EXPECTED=(
@@ -40,34 +49,41 @@ readonly -A EXPECTED=(
 
 function die { printf 'Error: %s\n' "$1" >&2; exit "${2:-2}"; }
 
-# Replaces one literal text that must occur exactly once in a file of the copy.
+# Replaces one literal text that must occur exactly once in a file of the copy
+# by another text, so that the copy differs from the tree afterwards.
 function replace_once {
     OLD_TEXT="$2" NEW_TEXT="$3" perl -0777 -i -pe '
         BEGIN { $old = $ENV{OLD_TEXT}; $new = $ENV{NEW_TEXT}; }
+        die "the new text equals the old text: $old\n" if $old eq $new;
         $n = () = /\Q$old\E/g;
         die "expected one match, found $n: $old\n" unless $n == 1;
         s/\Q$old\E/$new/;
     ' "$1"
 }
 
+# Changes the copy for one row and returns nonzero when a text of the row does
+# not occur exactly once. The calls of a row are joined with &&, because the
+# caller tests the status, which turns errexit off inside this function. Each
+# unit line is placed before one line of the template, so that a line added
+# beside it does not move the place.
 # The mutated text is literal shell source, not an expansion of this script.
 # shellcheck disable=SC2016
 function mutate {
     local row="$1" tree="$2"
     local runner="${tree}/bin/ioc-runner" setup="${tree}/bin/setup-system-infra.bash"
     local files='for _lu_file in "${_lu_conf_dir}/site.env" "${_lu_conf_dir}/${_lu_ioc}.conf"; do'
-    local unit_anchor=$'Group=${SYSTEM_GROUP}\nRuntimeDirectory='
+    local unit_line=$'RuntimeDirectory=procserv/%i\n'
     local keys='    for _lu_key in IOC_CHDIR IOC_PORT IOC_CMD IOC_ARGS; do'
 
     case "${row}" in
         R0) ;;
         R1) # The unit loads <ioc>.conf, and the command takes its keys from the environment.
-            replace_once "${setup}" "${unit_anchor}" $'Group=${SYSTEM_GROUP}\nEnvironmentFile=${CONF_DIR}/%i.conf\nRuntimeDirectory='
-            replace_once "${runner}" "${files}" 'for _lu_file in "${_lu_conf_dir}/site.env"; do'
+            replace_once "${setup}" "${unit_line}" $'EnvironmentFile=${CONF_DIR}/%i.conf\n'"${unit_line}" &&
+            replace_once "${runner}" "${files}" 'for _lu_file in "${_lu_conf_dir}/site.env"; do' &&
             replace_once "${runner}" "${keys}" $'    for _lu_key in "${!_lu_vars[@]}"; do [[ -v "${_lu_key}" ]] && unset "_lu_vars[${_lu_key}]"; done\n    for _lu_key in IOC_CHDIR IOC_PORT IOC_CMD IOC_ARGS; do _lu_vars["${_lu_key}"]="${!_lu_key:-}"; done\n'"${keys}"
             ;;
         R2) # The unit loads site.env, and the command does not read it.
-            replace_once "${setup}" "${unit_anchor}" $'Group=${SYSTEM_GROUP}\nEnvironmentFile=-${CONF_DIR}/site.env\nRuntimeDirectory='
+            replace_once "${setup}" "${unit_line}" $'EnvironmentFile=-${CONF_DIR}/site.env\n'"${unit_line}" &&
             replace_once "${runner}" "${files}" 'for _lu_file in "${_lu_conf_dir}/${_lu_ioc}.conf"; do'
             ;;
         R3) # The command goes on without an unreadable site.env.
@@ -85,16 +101,56 @@ function mutate {
 
 function install_tree { (cd "$1" && bin/run-setup-system-infra.bash --full); }
 
-declare -g OUT="" RESTORE=0
+# Copies this tree without the working files of a checkout (work/). The copy
+# of --check-rows is never installed, so it needs no Git metadata either.
+function copy_tree {   # destination [without-git]
+    local -a leave=(--exclude=./work)
+    [[ -n "${2:-}" ]] && leave+=(--exclude=./.git)
+    mkdir -p "$1" && tar -C "${REPO_TOP}" "${leave[@]}" -cf - . | tar -C "$1" -xf -
+}
+
+# Applies the change of every row to its own copy and reports how many applied.
+function check_rows {
+    local row="" scratch="" applied=0 missed=0 unchanged=" ${UNCHANGED_ROWS[*]} "
+
+    mkdir -p "${REPO_TOP}/work/tmp"
+    scratch="$(mktemp -d "${REPO_TOP}/work/tmp/series-rows.XXXXXX")" ||
+        die "no scratch directory below ${REPO_TOP}/work/tmp"
+    for row in "${ROW_IDS[@]}"; do
+        [[ "${unchanged}" == *" ${row} "* ]] && continue
+        if copy_tree "${scratch}/${row}" without-git && mutate "${row}" "${scratch}/${row}" 2> "${scratch}/${row}.log"; then
+            applied=$((applied + 1))
+        else
+            missed=$((missed + 1))
+            printf '%s NOT-APPLIED %s\n' "${row}" "$(head -n 1 "${scratch}/${row}.log" 2>/dev/null || true)"
+        fi
+    done
+    printf 'ROWS series=%s applied=%d host=0\n' "${SERIES_NAME}" "${applied}"
+    if (( missed > 0 )); then
+        printf 'Scratch retained: %s\n' "${scratch}" >&2
+        return 2
+    fi
+    case "${scratch}" in
+        "${REPO_TOP}"/work/tmp/series-rows.*) rm -rf -- "${scratch:?}" ;;
+    esac
+}
+
+declare -g OUT="" RESTORE=0 CHECK_ROWS=0
 declare -ga ROWS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --out) OUT="${2:-}"; shift ;;
         --row) ROWS+=("${2:-}"); shift ;;
+        --check-rows) CHECK_ROWS=1 ;;
         *) die "unknown argument $1" 64 ;;
     esac
     shift
 done
+if (( CHECK_ROWS )); then
+    [[ -z "${OUT}" && ${#ROWS[@]} -eq 0 ]] || die "--check-rows takes no other argument" 64
+    check_rows || exit $?
+    exit 0
+fi
 [[ -n "${OUT}" && ! -e "${OUT}" ]] || die "--out must name a new directory" 64
 [[ ${EUID} -ne 0 ]] || die "run this driver as a user with sudo rights, not as root" 64
 [[ ${#ROWS[@]} -gt 0 ]] || ROWS=("${ROW_IDS[@]}")
@@ -118,10 +174,11 @@ verdict=0
 for row in "${ROWS[@]}"; do
     [[ -v "EXPECTED[${row}]" ]] || die "unknown row ${row}" 64
     dir="${OUT}/${row}"
-    mkdir -p "${dir}/src"
-    # The working files of a checkout (work/) are no part of the tree.
-    tar -C "${REPO_TOP}" --exclude=./work -cf - . | tar -C "${dir}/src" -xf -
-    mutate "${row}" "${dir}/src"
+    copy_tree "${dir}/src"
+    if ! mutate "${row}" "${dir}/src" 2> "${dir}/mutate.log"; then
+        printf '%s INCOMPLETE the change did not apply; see %s\n' "${row}" "${dir}/mutate.log"
+        verdict=2; continue
+    fi
     RESTORE=1
     if ! install_tree "${dir}/src" > "${dir}/setup.log" 2>&1; then
         printf '%s INCOMPLETE setup failed; see %s\n' "${row}" "${dir}/setup.log"

@@ -34,9 +34,17 @@
 # Usage:
 #   bash tests/run-sudoers-boundary-series.bash --out <directory> \
 #       [--table <file>] [--run <id>]...
+#   bash tests/run-sudoers-boundary-series.bash --check-rows
+#
+# --check-rows builds the policy file of every run below work/tmp and runs
+# nothing: no image, no container and no suite. It prints
+# "ROWS series=sudoers-boundary applied=<n> host=0" and ends with status 0
+# only when every policy was built. Step S28 of the source regression suite
+# runs it.
 #
 # Exit status: 0 every run as predicted, 1 a run differs from its
-# prediction, 2 a run is incomplete or a policy does not parse.
+# prediction, 2 a run is incomplete, a policy does not parse or an edit does
+# not apply.
 
 set -euo pipefail
 export LC_ALL=C
@@ -135,7 +143,10 @@ else
 fi
 
 declare -g OUT_DIR=""
-declare -g TABLE_FILE="${REPO_TOP}/tests/fixtures/sudoers-boundary-mutations.txt"
+readonly SERIES_NAME="sudoers-boundary"
+readonly DEFAULT_TABLE_FILE="${REPO_TOP}/tests/fixtures/sudoers-boundary-mutations.txt"
+declare -g TABLE_FILE="${DEFAULT_TABLE_FILE}"
+declare -g CHECK_ROWS=0
 declare -g -a SELECTED=()
 declare -g SERIES_ID=""
 declare -g -A IMAGE_TAG=()
@@ -179,9 +190,11 @@ declare -g JUDGE_NOTE=""
 
 function print_usage {
     printf "Usage: bash %s --out <directory> [--table <file>] [--run <id>]...\n" "${0##*/}"
+    printf "       bash %s --check-rows\n" "${0##*/}"
     printf "  --out    new or empty directory that receives the series records\n"
     printf "  --table  run table (default: tests/fixtures/sudoers-boundary-mutations.txt)\n"
     printf "  --run    run only this id (repeatable); default: every run of the table\n"
+    printf "  --check-rows  build every policy below work/tmp and run nothing\n"
 }
 
 function _log {
@@ -229,6 +242,9 @@ function parse_args {
                 esac
                 shift
                 ;;
+            --check-rows)
+                CHECK_ROWS=1
+                ;;
             -h|--help)
                 print_usage
                 exit 0
@@ -241,6 +257,13 @@ function parse_args {
         esac
         shift
     done
+    if (( CHECK_ROWS )); then
+        if [[ -n "${OUT_DIR}" ]] || [[ ${#SELECTED[@]} -gt 0 ]] || [[ "${TABLE_FILE}" != "${DEFAULT_TABLE_FILE}" ]]; then
+            print_usage >&2
+            exit 2
+        fi
+        return 0
+    fi
     if [[ -z "${OUT_DIR}" ]]; then
         print_usage >&2
         exit 2
@@ -1421,6 +1444,42 @@ function report_coverage {
     fi
 }
 
+# Builds the policy file of every run in a scratch directory and reports how
+# many were built. The build stops at the first edit that does not apply.
+function check_rows {
+    local scratch=""
+    local applied=0
+    local record=""
+    local rc=0
+
+    mkdir -p "${REPO_TOP}/work/tmp"
+    scratch="$(mktemp -d "${REPO_TOP}/work/tmp/series-rows.XXXXXX")" ||
+        die "no scratch directory below ${REPO_TOP}/work/tmp"
+    OUT_DIR="${scratch}"
+    (
+        load_table
+        select_runs
+        compute_sweep_sets
+        build_policies
+    ) > "${scratch}/build.log" 2>&1 || rc=$?
+    for record in "${scratch}/policies/"*.record; do
+        if [[ -f "${record}" ]] && grep -q '^policy sha256: ' "${record}"; then
+            applied=$((applied + 1))
+        fi
+    done
+    if (( rc != 0 )); then
+        printf 'NOT-APPLIED %s\n' "$(sed 's/\x1b\[[0-9;]*m//g' "${scratch}/build.log" | tail -n 1)"
+    fi
+    printf 'ROWS series=%s applied=%d host=0\n' "${SERIES_NAME}" "${applied}"
+    if (( rc != 0 )); then
+        printf 'Scratch retained: %s\n' "${scratch}" >&2
+        return 2
+    fi
+    case "${scratch}" in
+        "${REPO_TOP}"/work/tmp/series-rows.*) rm -rf -- "${scratch:?}" ;;
+    esac
+}
+
 function _handle_exit {
     local rc=$?
 
@@ -1436,6 +1495,13 @@ function main {
     local -A wanted_band=()
 
     parse_args "$@"
+    if (( CHECK_ROWS )); then
+        if [[ ! -r "${TABLE_FILE}" ]]; then
+            die "run table not readable: ${TABLE_FILE}"
+        fi
+        check_rows || exit $?
+        return 0
+    fi
     if ! command -v "${DOCKER_BIN}" >/dev/null 2>&1; then
         die "${DOCKER_BIN} not found in PATH"
     fi

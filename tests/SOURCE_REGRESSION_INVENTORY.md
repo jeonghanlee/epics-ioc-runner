@@ -393,6 +393,29 @@ is kept and whose failed assertions are printed only when a self-test fails.
 | `source-regression.S26.self-test.record-validator` | `BEHAVIOR` | `real-path` | `tests/lib/test-record-validator-self-test.bash` exits 0. |
 | `source-regression.S26.self-test.reporting-counts` | `BEHAVIOR` | `real-path` | `tests/lib/reporting-counts-self-test.bash` exits 0. |
 
+## S28 Mutation Series Rows Addition
+
+S28 has one prerequisite and four real-path behavior identities. It runs each
+mutation series driver with `--check-rows` as the invoking user. A driver
+applies every row that changes the tree to its own copy of the tree below
+`work/tmp` and installs nothing; the sudoers boundary driver builds the policy
+file of every run there. Rows that change an installed host are counted and
+not checked. A change applies when its old text occurs as often as the row
+states and the copy, or the policy, differs afterwards. The step states the
+counts itself and compares them with the line and the exit status of the
+driver. A row added to a series or removed from it changes the count of that
+series in `SERIES_ROWS` of the suite and in the table below. The invoking user must be
+able to create `work/tmp` in the tree. When `perl` or `tar` is absent for the
+invoking user, the prerequisite fails and the four other checks are skipped.
+
+| Check ID | Kind | Test Method | Verification Contract |
+| --- | --- | --- | --- |
+| `source-regression.S28.series-rows.tools-available` | `PREREQUISITE` | `direct-inspection` | The invoking user finds `perl` and `tar`. |
+| `source-regression.S28.series-rows.environment-file` | `BEHAVIOR` | `real-path` | `run-environment-file-series.bash --check-rows` exits 0 with 5 applied changes. |
+| `source-regression.S28.series-rows.service-account` | `BEHAVIOR` | `real-path` | `run-service-account-series.bash --check-rows` exits 0 with 11 applied changes and 7 host rows. |
+| `source-regression.S28.series-rows.container-conf` | `BEHAVIOR` | `real-path` | `run-container-conf-series.bash --check-rows` exits 0 with 4 applied changes. |
+| `source-regression.S28.series-rows.sudoers-boundary` | `BEHAVIOR` | `real-path` | `run-sudoers-boundary-series.bash --check-rows` exits 0 with 56 built policies. |
+
 ## Move Invariants
 
 1. Each current assertion and prerequisite receives exactly one accepted D13 disposition and reason.

@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: every work item assigned in `docs/milestone-d11b3d3.md` is Complete. The release itself is not started; the check-identity pin of `gate/drivers/control/suites.bash` is set at the next Gate run (D39). M10 is in the Backlog.
+Next session entry point: M11 in `docs/milestone-d11b3d3.md` is In progress: T1 to T3 passed, and T4 on the consumer pair and the check-identity pin are open. The other assigned work items are Complete, and the release itself is not started.
 
 ## Milestone
 
@@ -24,10 +24,11 @@ Next session entry point: every work item assigned in `docs/milestone-d11b3d3.md
 | M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
 | M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Complete | No | D29, D34, D37 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
+| M11 | Keep every mutation series able to run | Milestone | In progress | No | D40, D41, D42 | A row whose change does not apply ends as incomplete, the source regression suite fails when a row of a series no longer applies, every series ends as predicted, and the repository change has landed; [detail](#m11---keep-every-mutation-series-able-to-run) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Complete | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 11 assigned work items (11 Complete).
+Milestone tally: 12 assigned work items (11 Complete, 1 In progress).
 
 ### Decisions
 
@@ -72,6 +73,9 @@ Milestone tally: 11 assigned work items (11 Complete).
 | D37 | In container mode, setup brings the configurations that already exist to `root:ioc` with mode `0640`, as it restricts them in system mode. `install` changes only the file that it writes. | 2026-12-31 |
 | D38 | The account cleanup check of M4 runs in a systemd container of Rocky Linux 8.10 and of Debian 13, not on a consumer. It judges only the files that the suite leaves after it removes its accounts. | 2027-01-01 |
 | D39 | The system lifecycle suite checks at its end that no mail spool file of an account that the run created is left. The check-identity pin is set at the next Gate run. | 2027-01-01 |
+| D40 | The sudoers boundary series runs again after a change of its driver, also when the change adds only an option that no run of the series uses. | 2027-01-01 |
+| D41 | The source regression suite checks that every tree row of the four mutation series applies to the tree. The check-identity pin is set at the next run of the suite matrix, as in D39. | 2027-01-01 |
+| D42 | The issue of M11 is filed before its work starts and is updated as the work goes on, as D31 sets for the work that it names. | 2027-01-01 |
 
 ### Milestone Details
 
@@ -1826,6 +1830,164 @@ Observed State: closed
 Observed Labels: P2-medium, area/install, area/permissions, bug
 Observed Milestone: Backlog
 Last Compared: 2026-12-31T23:13:45Z (2026-12-31 15:13:45 PST); remote update time 2026-12-31T23:13:45Z (2026-12-31 15:13:45 PST)
+
+#### M11 - Keep every mutation series able to run
+
+Origin: d11b3d3 / M11
+Identity History: none
+GitHub Issue: [#179](https://github.com/jeonghanlee/epics-ioc-runner/issues/179)
+Status: In progress
+
+##### Summary
+
+A mutation series proves that a check can fail: each row changes one place of a copy of the tree and names the checks that must fail then. A row finds its place by a text that must occur a stated number of times. A series runs when its check changes, and not on a change of the product. When a change of the product changes the text of a row, the row no longer applies, and nothing shows it until the series runs for another reason.
+
+Observed at 2027-01-01T07:05Z (2026-12-31 23:05 PST) in a systemd container of Rocky Linux 8.10 and of Debian 13 at commit ba860b2: `tests/run-environment-file-series.bash` passed row R0 and then ended with status 255 at row R1, because the text `Group=${SYSTEM_GROUP}` followed by `RuntimeDirectory=` does not occur in `bin/setup-system-infra.bash`. Commit 6e390aa put `NoNewPrivileges=yes` between the two lines on 2026-12-29. The rows R1 to R5 could not run from then on.
+
+Read at the same commit, not run:
+
+- `tests/run-service-account-series.bash` makes the replacements of its tree rows in the same way, so a text that does not occur ends the driver with the status of `perl` and not with its status 2 for an incomplete row. Row N2 makes two replacements.
+- The environment file driver, the service account driver and `tests/run-container-conf-series.bash` count the text of a row and do not compare the copy with the tree afterwards; `tests/run-sudoers-boundary-series.bash` does both. The container configuration driver and the sudoers boundary driver end with status 2 when a text does not occur.
+- No suite checks whether the rows of a series apply.
+
+The change of M4 (commit c063af0) changed `tests/lib/test-environment-file-boundary.bash` and `tests/lib/test-service-account-boundary.bash`, whose change calls for a series, and neither series ran then. Observed at 2027-01-01T07:35Z (2026-12-31 23:35 PST) in the same containers: the rows U3 and N1 to N4 of the service account series ended as predicted on both platforms.
+
+##### Scope
+
+- `tests/run-environment-file-series.bash` and `tests/run-service-account-series.bash` end a row whose change does not apply as incomplete, with status 2, and install nothing for it. A change applies when its text occurs as often as stated and the copy differs from the tree afterwards; `tests/run-container-conf-series.bash` compares the copy in the same way and stops with its status 2. A row that changes no file of the tree is not counted as an applied change: R0 and U2 change nothing, and the host rows, U1 and U3 among them, are counted as host rows and not compared. The environment file rows place each unit line before one line of the template.
+- Each of the four drivers gets the option `--check-rows`. It applies every row that changes the tree to a copy, with the functions that a run uses, starts no container, setup or suite, and writes only below `work/tmp` of the tree. It prints one line of the form `ROWS series=<name> applied=<n> host=<k>`, with the number of rows that applied and the number of rows that change a host and are not checked, ends with status 0 only when every row applied, and needs neither root, `docker` nor `s6`.
+- The source regression suite gets a last step S28 with five checks (D41): one for the tools that the drivers start, `perl` and `tar`, and one for each series. A series check runs the option as the invoking user and compares the printed number with the number of rows that the suite declares for that series.
+- The service account series, which runs the source regression suite on changed copies, gets the rows A1 to A4 that prove the new checks. Its rows Q4 to Q8 run on a copy in which their own text is gone, so each of them also names the new check of that series.
+- The rule for when to run a series stays as it is. The wording of that rule in the environment file driver and in `tests/README.md` returns to the text of commit ba860b2.
+
+Out of scope: the rows that change an installed host (U1, U3, N3, N4 and Q1 to Q3), which `--check-rows` counts and does not check; the comparison of failed and expected checks that each of the four drivers makes for itself; the other temporary directories of the source regression suite; and the place where setup stages the sudoers and logrotate files.
+
+##### Completion Criteria
+
+- With a text of a row that does not occur, or a change that leaves the copy as it was, the environment file driver and the service account driver report that row as incomplete, end with status 2 and leave the installed files as they were. The container configuration driver stops with status 2 on such a row.
+- `--check-rows` of each driver reports every row that changes the tree as applied, on Rocky Linux 8.10 and Debian 13, as an ordinary user.
+- The source regression suite fails the check of a series when a row of that series no longer applies, and reports a missing tool as a prerequisite that is not met.
+- Every row of the four series ends as predicted with the final drivers.
+- The suite matrix passes on the consumer pair with the new step, and the check-identity pin is set.
+- `tests/README.md`, the inventory and `tests/reporting-counts.csv` state the new step and its counts.
+- The repository change has landed.
+
+##### Dependencies And Decisions
+
+- D40: the sudoers boundary series runs again.
+- D41: the check of the source regression suite, and the pin.
+- D42: the issue is filed before the work starts.
+
+##### Implementation Plan
+
+Plan Status: accepted
+Plan Acceptance: 2027-01-01
+Implementation Authorization: 2027-01-01
+Superseded Plan Artifacts: none
+
+1. File the issue (D42).
+2. In `tests/run-environment-file-series.bash`, place each unit line before the line `RuntimeDirectory=procserv/%i`, join the replacements of a row with `&&`, compare the copy with the tree after the change, and end a row whose change does not apply as incomplete. Do the same for the tree rows of `tests/run-service-account-series.bash`, and add the comparison of the copy to `tests/run-container-conf-series.bash`. Return the rule for when to run the series to its text of commit ba860b2, in the driver and in `tests/README.md`. T1 closes it.
+3. Add `--check-rows` to the four drivers. T1 closes it.
+4. Add step S28 to `tests/test-source-regression.bash` from the design table below, with the number of rows of each series declared in the suite. T2 closes it.
+5. In `tests/run-service-account-series.bash`, add the rows A1 to A4 of the table below, add `source-regression.S28.series-rows.service-account` to the expected checks of the rows Q4 to Q8, and state the rows A1 to A4 in the comment at the head of the driver. T3 closes it.
+6. Update `tests/reporting-counts.csv` (`source-regression` 204 checks and 23 steps), `tests/SOURCE_REGRESSION_INVENTORY.md`, the description of the service account series in `tests/REPORTING_INVENTORY.md`, every sentence of `tests/README.md` that names the last step, a count of that suite or the rows of the service account series, and `CHANGELOG.md`. T2 closes the counts.
+7. Finish every change and every review of the drivers and of the suite before T3, so that each series runs once, on its final bytes.
+8. Run T1 to T3 on the changed tree. Commit the change, ask the party that owns the consumer pair to start it again, run T4 from a clean clone of that commit, and set the pin from T4 in a commit of its own.
+
+##### Test Plan
+
+| Label | Layer | Method | Environment | Expected Result |
+| --- | --- | --- | --- | --- |
+| T1 | Drivers | Scratch copies of the environment file driver and of the service account driver, each with one fault: the first text of a row with several replacements is wrong (R1, N2), and the new text of a row equals its old text (R3, N1), each run for that row; and a scratch copy of the container configuration table in which the new text of row R3 equals its old text. Then `--check-rows` of the four drivers as an ordinary user | One container for each platform, without setup | Each faulty row of these two drivers is reported as incomplete with status 2, no setup log is written and no file is installed; the container configuration driver stops with status 2 before it starts a container. Each option ends with status 0 and prints the numbers of the design table |
+| T2 | Suite | The source regression suite on the changed tree | One systemd container for each platform | 204 checks and none of them `FAIL`, `SKIP` or `SCRIPT_ERROR` |
+| T3 | Series on the final drivers | The four series with every row | Systemd containers of Rocky Linux 8.10 and Debian 13 for the environment file and service account series; the four images of `tests/run-container-tests.bash`; the three sudo versions of D7 | Every run ends as predicted: the rows Q4 to Q8 with the added check, and the rows A1 to A4 as the table below states |
+| T4 | Suite matrix | `gate/drivers/control/suites.bash` | Consumer pair with the change | No record holds `FAIL`, `SKIP` or `SCRIPT_ERROR`; the only failure that the driver reports is the check identity, from which the pin is set |
+
+###### Claims
+
+- A: a row of a series that no longer applies fails the source regression suite.
+- B: on a tree to which every row applies, the step passes.
+- C: a missing tool of the drivers is reported as a prerequisite, not as a row that does not apply.
+
+Passed needs all checks of a claim; Failed needs an observed violation; a check without its evidence is Incomplete.
+
+###### Checks of step S28
+
+The checks run one after the other in one suite run on one tree. Each series check starts its own driver, which copies the tree below `work/tmp`, so no check reads what another one wrote. The expected number of rows is declared in the suite and not taken from the driver: a row that is dropped from a driver changes the printed number and fails the check.
+
+| Check | Claim | Input | State read, and the step that sets it | Passes when | Expected value from | Seen failing in | Also fails under that row |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `series-rows.tools-available` | C | `perl` and `tar`, looked up as the invoking user | the `PATH` that `sudo -u` gives that user, with which the options run as well | both are found | the tools that the drivers start; the environment file and service account series ran on the consumer pair in M6 / T4 and M8 / T7 | row A4 | none; the four checks below close as `SKIP` |
+| `series-rows.environment-file` | A, B | `--check-rows` of the environment file driver on this tree | the tree, and the copy that the option makes | status 0 and 5 rows applied | rows R1 to R5 of the driver | row A1 | `series-rows.service-account` |
+| `series-rows.service-account` | A, B | `--check-rows` of the service account driver | as above | status 0, 11 rows applied and 7 host rows counted | the rows N1, N2, Q4 to Q8 and A1 to A4 of the driver, which change the tree | rows Q4 to Q8 and A1 to A3, each in its own copy | none |
+| `series-rows.container-conf` | A, B | `--check-rows` of the container configuration driver | as above | status 0 and 4 rows applied | the rows R1 to R4 of `tests/fixtures/container-conf-mutations.txt` | row A2 | `series-rows.service-account` |
+| `series-rows.sudoers-boundary` | A, B | `--check-rows` of the sudoers boundary driver | as above | status 0 and 56 policies built | the 40 blocks of `tests/fixtures/sudoers-boundary-mutations.txt` on their bands | row A3 | `series-rows.service-account` |
+
+The rows that prove the checks, added to the service account series. Each changes no behavior of the product:
+
+| Row | Change | Expected failing checks |
+| --- | --- | --- |
+| A1 | A second space between the two file names of the loop that rows R1, R2 and R5 replace in `bin/ioc-runner` | `series-rows.environment-file`, `series-rows.service-account` |
+| A2 | `--` added to the `chmod 0640` of container mode in `bin/ioc-runner` | `series-rows.container-conf`, `series-rows.service-account` |
+| A3 | The count of one edit raised by one in `tests/fixtures/sudoers-boundary-mutations.txt` | `series-rows.sudoers-boundary`, `series-rows.service-account` |
+| A4 | The name `perl` of the tool lookup in step S28 replaced by a name that no host has | `series-rows.tools-available` |
+
+The predictions follow from the rule of the check, a row applies when its text occurs as often as stated and the copy differs afterwards. A row of the service account series runs the suite on its own copy, in which its own text is gone, so the check of that series fails beside the intended one. Counted at commit ba860b2 with the replacement function of the driver: each of Q4 to Q8 leaves a text of the service account series without its count, and leaves every text of the environment file series and of the container configuration table as it was.
+
+###### Safeguards and size
+
+- Each run keeps the SHA-256 of the driver, of its table and of the files that it changes, its output and its exit status. No check reads a time.
+- A wrapper around a series returns the status of that series, waits for each part by its process ID, and is seen returning a failure for each part before its first real run. A result is read from the verdict lines, counted against the rows planned.
+- The size is five new checks, four new rows and 127 runs. T1: one run on each platform. T2: one run on each platform. T3: 122 runs, which are 6 rows of the environment file series and 19 rows of the service account series on each platform, 4 rows of the container configuration series on four images, and 56 runs of the sudoers boundary series. T4: one run of the matrix.
+- Reruns that belong to the size: a run made Incomplete by the environment runs once more alone; a row whose prediction is corrected is judged again from its kept result when the check, the change, the tree and the environment are unchanged, and runs again alone otherwise; a series runs again when its driver or its table changes after its run.
+
+##### Verification Results
+
+| Label | Observed At | Environment | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| T1 | 2027-01-02T01:33Z (2027-01-01 17:33 PST) | One systemd container of Rocky Linux 8.10 and one of Debian 13, each set up from the changed tree | Passed | Ten verdicts of ten on each platform; T1 and T2 of the changed tree, below |
+| T2 | 2027-01-02T01:33Z (2027-01-01 17:33 PST) | The same two containers | Passed | 204 records on each platform: 204 `PASS` on Rocky Linux 8.10, and 203 `PASS` and one `NA` on Debian 13; T1 and T2 of the changed tree, below |
+| T3 | 2027-01-02T01:40Z to 03:12Z (2027-01-01 17:40 to 19:12 PST) | Systemd containers of Rocky Linux 8.10 and Debian 13; the four images of `tests/run-container-tests.bash`; the three sudo version bands | Passed | 122 runs of 122 as predicted, each driver with status 0; T3 of the changed tree, below |
+| T4 | Not run | Consumer pair | Pending | none |
+
+###### T1 and T2 of the changed tree
+
+One run on each platform, in a systemd container in which a copy of the changed tree was set up with `bin/run-setup-system-infra.bash --full`, as an ordinary user with sudo rights. The Test Plan names a container without setup for T1; T1 ran in the container of T2, after setup, so that the installed files could be compared before and after the faulty runs. The wrapper returned status 1 for a run with one wrong expectation before the first real run, and status 0 for both runs below.
+
+- Faulty copies, each run for one row: the environment file driver with a wrong first text (R1) and with a new text equal to the old one (R3), and the service account driver likewise (N2, N1), each printed `<row> INCOMPLETE the change did not apply`, ended with status 2 and wrote no `setup.log`. The container configuration driver with the table row R3 made equal ended with status 2 and `Error: row R3 did not apply`. The SHA-256 of the installed unit, policy and runner was the same before and after the five runs.
+- `--check-rows` as that user, each with status 0: `ROWS series=environment-file applied=5 host=0`, `ROWS series=service-account applied=11 host=7`, `ROWS series=container-conf applied=4 host=0`, `ROWS series=sudoers-boundary applied=56 host=0`.
+- The source regression suite ended with status 0 and `state=PASS`, with 204 `TEST` records, no `FAIL`, `SKIP` or `SCRIPT_ERROR`, and the five records of step S28 as `PASS`.
+- SHA-256 of the files of the runs: `tests/run-environment-file-series.bash` `7a4fab6689cad68a92ce682a64d881c06c7ff54669540ebd2261c8cf86ef6d3b`, `tests/run-service-account-series.bash` `3f64e74ab253599f4818b8da7e50e129b71f9d1dd8f44d47f491d38e043aa1e2`, `tests/run-container-conf-series.bash` `6f7411740b7920d4772145c62deceda3115fd35c33297e83777c805f80f93824`, `tests/run-sudoers-boundary-series.bash` `a0a8ef2cb77e0be9c07c1a14d6f3031119bdaf47b933a4b4b02e2520943fc2c6`, `tests/test-source-regression.bash` `2b8fbe23904af2c739c18513b8387d9a60e96f8b3e4476628146e392d1a723a9`.
+- Not shown by these runs: that a check of step S28 can fail, which the rows A1 to A4 of T3 show.
+
+###### T3 of the changed tree
+
+Every series ran once, with the drivers and tables of the SHA-256 values above; the tables are `tests/fixtures/container-conf-mutations.txt` `7ae396b4c3b06633f39d4c3ca2ca7380d70488e53c4761cb18a4c8f997a10833` and `tests/fixtures/sudoers-boundary-mutations.txt` `291d8b8c3053e2c031d1d99e7c05bd3cf83e5dce0b537ea327c1bb6fc5c9eba7`. Each wrapper returned a failure for an unknown row before its real run.
+
+| Series | Runs | Result | Ended |
+| --- | --- | --- | --- |
+| Service account, rows U2, Q4 to Q8 and A1 to A4 | 10 on each platform | 10 of 10 `AS-PREDICTED` on each, 204 records in every run | 2027-01-02T01:40Z (2027-01-01 17:40 PST) on Rocky Linux 8.10 and 2027-01-02T01:42Z (2027-01-01 17:42 PST) on Debian 13 |
+| Container configuration | 4 rows on 4 images | 16 of 16 `AS-PREDICTED` | 2027-01-02T01:47Z (2027-01-01 17:47 PST) |
+| Sudoers boundary | 56 | 53 `as-predicted` and the 3 shipped policies `passed`; 235 chosen queries seen differing on each band and 20 of 20 checks seen in another state than `PASS` | 2027-01-02T02:18Z (2027-01-01 18:18 PST) |
+| Environment file | 6 on each platform | 6 of 6 `AS-PREDICTED` on each, 424 records in every run | 2027-01-02T02:30Z (2027-01-01 18:30 PST) |
+| Service account, rows U1, U3, N1 to N4 and Q1 to Q3 | 9 on each platform | 9 of 9 `AS-PREDICTED` on each | 2027-01-02T03:12Z (2027-01-01 19:12 PST) |
+
+- Rows A1 to A3 each failed the check of step S28 of the series whose text they change and the check of the service account series, and no other check. Row A4 failed `series-rows.tools-available` alone, and the four other checks of the step were recorded as `SKIP`.
+- The wrapper of the sudoers boundary series counted only the verdict `as-predicted` and so returned status 1 for 53 of 56; the driver ended with status 0, and its table holds 56 runs with no other verdict than the two named above.
+
+##### Closure Evidence
+
+- none
+
+##### GitHub Projection
+
+Title: Keep every mutation series able to run
+Labels: P2-medium, bug, tests
+GitHub Milestone: Backlog
+Observed State: open
+Observed Labels: P2-medium, bug, tests
+Observed Milestone: Backlog
+Last Compared: 2027-01-01T10:47Z (2027-01-01 02:47 PST); remote update time 2027-01-01T10:47:23Z (2027-01-01 02:47:23 PST)
 
 #### G1 - Gate consumers for the acceptance runs
 

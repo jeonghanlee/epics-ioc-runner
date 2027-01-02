@@ -196,6 +196,21 @@ done <<< "${NATIVE_SETUP_CATALOG}"
 SOURCE_CHECK_IDS+=("${SUITE_ID}.S27.execution-complete")
 unset native_key NATIVE_SETUP_CATALOG
 
+# Mutation series and the line that the rows check of each driver must print:
+# the changes that apply to this tree and the rows that change a host alone.
+readonly -a SERIES_NAMES=(environment-file service-account container-conf sudoers-boundary)
+readonly -A SERIES_ROWS=(
+    [environment-file]="ROWS series=environment-file applied=5 host=0"
+    [service-account]="ROWS series=service-account applied=11 host=7"
+    [container-conf]="ROWS series=container-conf applied=4 host=0"
+    [sudoers-boundary]="ROWS series=sudoers-boundary applied=56 host=0"
+)
+SOURCE_CHECK_IDS+=("${SUITE_ID}.S28.series-rows.tools-available")
+for series_name in "${SERIES_NAMES[@]}"; do
+    SOURCE_CHECK_IDS+=("${SUITE_ID}.S28.series-rows.${series_name}")
+done
+unset series_name
+
 # shellcheck source=lib/test-reporting.bash
 source "$(dirname "${BASH_SOURCE[0]}")/lib/test-reporting.bash"
 
@@ -245,7 +260,8 @@ function source_check_metadata {
 
     if [[ "${check_id}" == "${SUITE_ID}.S22.isolation.prerequisites" ]] ||
        [[ "${check_id}" == "${SUITE_ID}.S25.transport.fixture-ready" ]] ||
-       [[ "${check_id}" == "${SUITE_ID}.S27.native-prerequisites" ]]; then
+       [[ "${check_id}" == "${SUITE_ID}.S27.native-prerequisites" ]] ||
+       [[ "${check_id}" == "${SUITE_ID}.S28.series-rows.tools-available" ]]; then
         printf -v "${kind_name}" '%s' PREREQUISITE
         printf -v "${method_name}" '%s' direct-inspection
         return
@@ -286,7 +302,7 @@ function register_reporting_catalog {
     local method=""
     local remainder=""
     local step_id=""
-    local -a step_ids=(P00 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27)
+    local -a step_ids=(P00 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16 S17 S18 S19 S20 S21 S22 S23 S24 S25 S26 S27 S28)
 
     for step_id in "${step_ids[@]}"; do
         report_register_step "${step_id}" "Source regression ${step_id}"
@@ -2552,6 +2568,51 @@ function test_setup_native_diagnostics {
     printf 'Native setup report retained: %s\n' "${work}"
 }
 
+# Runs the rows check of every mutation series driver as the invoking user.
+# Each driver applies every row that changes the tree to a copy below work/tmp
+# of this tree, or builds the policy file of every run, and installs nothing;
+# it counts the rows that change a host and does not check them. The step
+# compares the line it prints and its status with the counts stated above, so
+# a row whose text left the tree fails here.
+function test_series_rows {
+    local step="$1"
+    local tool=""
+    local missing=""
+    local series=""
+    local output=""
+    local line=""
+    local rc=0
+    local -a tools=(perl tar)
+
+    print_divider
+    _log "INFO" "STEP ${step}: Rows of the Mutation Series Apply"
+    print_sub_divider
+
+    for tool in "${tools[@]}"; do
+        # The positional parameter belongs to the inner shell.
+        # shellcheck disable=SC2016
+        run_as_invoker bash -c 'command -v "$1" >/dev/null' bash "${tool}" || missing+=" ${tool}"
+    done
+    verify_state "" "${missing# }" "${SUITE_ID}.${step}.series-rows.tools-available"
+    if [[ -n "${missing}" ]]; then
+        for series in "${SERIES_NAMES[@]}"; do
+            report_record "${SUITE_ID}.${step}.series-rows.${series}" SKIP \
+                "requires ${SUITE_ID}.${step}.series-rows.tools-available"
+        done
+        return 0
+    fi
+    for series in "${SERIES_NAMES[@]}"; do
+        rc=0
+        output=$(run_as_invoker bash "${SC_TOP}/run-${series}-series.bash" --check-rows 2>&1) || rc=$?
+        line=$(grep '^ROWS ' <<< "${output}" || true)
+        if [[ "${rc}" != "0" || "${line}" != "${SERIES_ROWS[${series}]}" ]]; then
+            printf '%s\n' "${output}" >&2
+        fi
+        verify_state "${SERIES_ROWS[${series}]} status=0" "${line} status=${rc}" \
+            "${SUITE_ID}.${step}.series-rows.${series}"
+    done
+}
+
 function run_all_tests {
     initialize_reporting
     if (( REPORT_CATALOG_ONLY_COMPLETED )); then
@@ -2581,6 +2642,7 @@ function run_all_tests {
     test_push_status_comparison "S25"
     test_reporting_self_tests "S26"
     test_setup_native_diagnostics "S27"
+    test_series_rows "S28"
 }
 
 run_all_tests

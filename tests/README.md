@@ -919,7 +919,7 @@ not there before the run.
 | :--- | :--- | :--- |
 | `bash tests/run-environment-file-series.bash --out <directory>` | After a change of `tests/lib/test-environment-file-boundary.bash`, of step `S35` or `S38`, or of the driver; a change of the launch command calls for the suite, not for this series | A disposable host that meets the preconditions of the system lifecycle suite, and a user with sudo rights; the driver replaces the installed system infrastructure and installs its own tree again at the end |
 | `bash tests/run-container-conf-series.bash --out <directory> --row <id>...` | After a change of the container mode in the runner or in setup, of step `S17` of the container lifecycle suite, of `tests/fixtures/container-conf-mutations.txt` or of the driver | `docker` and the images of `run-container-tests.bash`; no privilege on the host |
-| `bash tests/run-service-account-series.bash --out <directory> --row <id>...` | After a change of `tests/lib/test-service-account-boundary.bash`, of a check that its rows name, or of the driver; a change of setup or of the unit calls for the suites, not for this series | As above, with the preconditions of the suite of the selected rows: rows `U3` and `N1` to `N4` run the system lifecycle suite, `U1` and `Q1` to `Q3` the infrastructure suite, and `U2` and `Q4` to `Q8` the source regression suite |
+| `bash tests/run-service-account-series.bash --out <directory> --row <id>...` | After a change of `tests/lib/test-service-account-boundary.bash`, of a check that its rows name, or of the driver; a change of setup or of the unit calls for the suites, not for this series | As above, with the preconditions of the suite of the selected rows: rows `U3` and `N1` to `N4` run the system lifecycle suite, `U1` and `Q1` to `Q3` the infrastructure suite, `U2`, `Q4` to `Q8` and `A1` to `A4` the source regression suite |
 
 ### 3. Error Handling (`test-error-handling.bash`)
 * **Interactive Protections**: Verifies safe aborts and infinite-loop prevention (EOF handling) during non-interactive piping (`< /dev/null`).
@@ -998,6 +998,14 @@ not there before the run.
   symlinks at write paths and their parents, clears inherited tool environment,
   and checks original protected files and manager state after namespace exit.
   See [the check inventory](SOURCE_REGRESSION_INVENTORY.md#native-setup-diagnostics).
+* **Mutation Series Rows**: Runs each of the four mutation series drivers with
+  `--check-rows` as the invoking user (step `S28`). A driver applies every row
+  that changes the tree to a copy below `work/tmp` of the tree and installs
+  nothing; the sudoers boundary driver builds the policy file of every run
+  there. Rows that change an installed host are counted and not checked. The
+  step compares the counts with the counts it states, so a row whose text left
+  the tree fails the suite. It needs `perl` and `tar`, and the invoking user
+  must be able to create `work/tmp` in the tree.
 
 ### 5. Infrastructure State (`test-system-infra.bash`)
 
