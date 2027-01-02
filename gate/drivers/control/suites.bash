@@ -27,7 +27,7 @@ export PATH="/usr/local/bin:/usr/bin:/bin"
 unset BASH_ENV ENV CDPATH
 umask 077
 
-readonly EXPECTED_IDENTITY_SHA256="4ef95f6794c015570fb9f414360150fd0c8888c98f468ba078357185f9a19d41"
+readonly EXPECTED_IDENTITY_SHA256="2779604bdf1247fabe1af64937892e3c76d6335d606395278be48d71df9ba03b"
 readonly DEFAULT_REMOTE_REPO="\${HOME}/gitsrc/epics-ioc-runner"
 REMOTE_REPO="${DEFAULT_REMOTE_REPO}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
