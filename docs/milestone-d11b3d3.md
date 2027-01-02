@@ -7,7 +7,7 @@ Canonical branch or ref: `master`
 Git upstream: `origin/master`
 Remote tracker: `jeonghanlee/epics-ioc-runner`, GitHub milestone `Backlog` (9)
 
-Next session entry point: M11 in `docs/milestone-d11b3d3.md` is In progress: T1 to T3 passed, and T4 on the consumer pair and the check-identity pin are open. The other assigned work items are Complete, and the release itself is not started.
+Next session entry point: every work item assigned in `docs/milestone-d11b3d3.md` is Complete. The release itself is not started; the check-identity pin of `gate/drivers/control/suites.bash` holds the value of the suite matrix of commit `d7ad175` (D39, D41). M10 is in the Backlog.
 
 ## Milestone
 
@@ -24,11 +24,11 @@ Next session entry point: M11 in `docs/milestone-d11b3d3.md` is In progress: T1 
 | M7 | Make setup and install name what cannot start | Milestone | Complete | No | M6, D1, D20, D22, D32, D33, D34, D35, D36 | `install` names a `site.env` that the user of the unit cannot read and an `IOC_CMD` that a start cannot execute, setup and `install` refuse a `procServ` before 2.8.0, and the repository change has landed; [detail](#m7---make-setup-and-install-name-what-cannot-start) |
 | M8 | Keep an IOC from controlling and reconfiguring other IOCs | Milestone | Complete | No | M6, D1, D7, D10, D23, D24, D25, D26, D27, D28 | A process inside a running IOC can neither use sudo nor change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m8---keep-an-ioc-from-controlling-and-reconfiguring-other-iocs) |
 | M9 | Keep an IOC of a container from reconfiguring other IOCs | Milestone | Complete | No | D29, D34, D37 | An IOC in container mode cannot change a file in `/etc/procServ.d`, and the repository change has landed; [detail](#m9---keep-an-ioc-of-a-container-from-reconfiguring-other-iocs) |
-| M11 | Keep every mutation series able to run | Milestone | In progress | No | D40, D41, D42 | A row whose change does not apply ends as incomplete, the source regression suite fails when a row of a series no longer applies, every series ends as predicted, and the repository change has landed; [detail](#m11---keep-every-mutation-series-able-to-run) |
+| M11 | Keep every mutation series able to run | Milestone | Complete | No | D40, D41, D42 | A row whose change does not apply ends as incomplete, the source regression suite fails when a row of a series no longer applies, every series ends as predicted, and the repository change has landed; [detail](#m11---keep-every-mutation-series-able-to-run) |
 | G1 | Gate consumers for the acceptance runs | External gate | Complete | No | | The consumer pair is prepared and handed to M2; [detail](#g1---gate-consumers-for-the-acceptance-runs) |
 | G2 | Rocky Linux 8.10 consumer for the account cleanup check | External gate | Complete | No | | The consumer is prepared and handed to M4; [detail](#g2---rocky-linux-810-consumer-for-the-account-cleanup-check) |
 
-Milestone tally: 12 assigned work items (11 Complete, 1 In progress).
+Milestone tally: 12 assigned work items (12 Complete).
 
 ### Decisions
 
@@ -1836,7 +1836,7 @@ Last Compared: 2026-12-31T23:13:45Z (2026-12-31 15:13:45 PST); remote update tim
 Origin: d11b3d3 / M11
 Identity History: none
 GitHub Issue: [#179](https://github.com/jeonghanlee/epics-ioc-runner/issues/179)
-Status: In progress
+Status: Complete
 
 ##### Summary
 
@@ -1948,7 +1948,7 @@ The predictions follow from the rule of the check, a row applies when its text o
 | T1 | 2027-01-02T01:33Z (2027-01-01 17:33 PST) | One systemd container of Rocky Linux 8.10 and one of Debian 13, each set up from the changed tree | Passed | Ten verdicts of ten on each platform; T1 and T2 of the changed tree, below |
 | T2 | 2027-01-02T01:33Z (2027-01-01 17:33 PST) | The same two containers | Passed | 204 records on each platform: 204 `PASS` on Rocky Linux 8.10, and 203 `PASS` and one `NA` on Debian 13; T1 and T2 of the changed tree, below |
 | T3 | 2027-01-02T01:40Z to 03:12Z (2027-01-01 17:40 to 19:12 PST) | Systemd containers of Rocky Linux 8.10 and Debian 13; the four images of `tests/run-container-tests.bash`; the three sudo version bands | Passed | 122 runs of 122 as predicted, each driver with status 0; T3 of the changed tree, below |
-| T4 | Not run | Consumer pair | Pending | none |
+| T4 | 2027-01-02T08:50Z to 09:15Z (2027-01-02 00:50 to 01:15 PST) | A fresh Rocky Linux 8.10 and Debian 13 consumer pair from the image pair of 2026-12-26, commit `d7ad175` from a clean clone | Passed | 2152 records on each consumer with no `FAIL`, `SKIP` or `SCRIPT_ERROR`; the only failure of the driver is the check identity; T4 of commit d7ad175, below |
 
 ###### T1 and T2 of the changed tree
 
@@ -1975,19 +1975,37 @@ Every series ran once, with the drivers and tables of the SHA-256 values above; 
 - Rows A1 to A3 each failed the check of step S28 of the series whose text they change and the check of the service account series, and no other check. Row A4 failed `series-rows.tools-available` alone, and the four other checks of the step were recorded as `SKIP`.
 - The wrapper of the sudoers boundary series counted only the verdict `as-predicted` and so returned status 1 for 53 of 56; the driver ended with status 0, and its table holds 56 runs with no other verdict than the two named above.
 
+###### T4 of commit d7ad175
+
+The consumer pair of the earlier runs no longer existed, so the party that owns the image bake created both consumers anew from the image pair of 2026-12-26 and reported that its fresh-consumer acceptance passed on both. Both answered the two commands of Preconditions 2 of `gate/RUNBOOK.md` with `FIXTURES OK` and `LOCALE OK`. The candidate was pushed with `gate/drivers/push.bash` from a clean clone of commit `d7ad175`, and `bin/run-setup-system-infra.bash --full` ran on both; the driver recorded `RUNNER_PROVENANCE ... identity=d7ad175 expected_identity=d7ad175 state=PASS` for each.
+
+| Suite | Rocky Linux 8.10 | Debian 13 |
+| --- | --- | --- |
+| error-handling, source | 568 `PASS` | 568 `PASS` |
+| source-regression, source | 204 `PASS` | 203 `PASS`, 1 `NA` |
+| local-lifecycle, source | 445 `PASS`, 4 `NA` | 449 `PASS` |
+| local-lifecycle, installed | 445 `PASS`, 4 `NA` | 449 `PASS` |
+| system-infra | 58 `PASS` | 54 `PASS`, 4 `NA` |
+| system-lifecycle, installed | 424 `PASS` | 424 `PASS` |
+
+- The five records of step S28 of the source regression suite are `PASS` on both consumers.
+- The `NA` records are the applicability results of the earlier matrix runs: `local-lifecycle.S29` (four checks in each runner mode) on Rocky Linux 8.10, and `source-regression.S23.symlink.absent-parent-created` and four checks of `system-infra.S07` on Debian 13. The cross-host comparison differs in these nine checks alone, each `NA` on one consumer and `PASS` on the other.
+- Both consumers reported `SUITES FAIL identity_sha256=2779604bdf1247fabe1af64937892e3c76d6335d606395278be48d71df9ba03b expected=4ef95f6794c015570fb9f414360150fd0c8888c98f468ba078357185f9a19d41`, which is the five checks of step S28 and the check of step S40 of the system lifecycle suite (D39, D41); the pin of `gate/drivers/control/suites.bash` is set to the reported value.
+
 ##### Closure Evidence
 
-- none
+- The change landed as commit `d7ad1753a5928e3b761a90f0e831931b66b6dfa2` on `master`, and the pin as commit `e6dea8bd12215d816ce0efff176a1a0578da6ea8`. Observed at 2027-01-02T09:48Z (2027-01-02 01:48 PST): after `git fetch`, `git branch -r --contains` named `origin/master` for both commits, and the Actions runs of both had succeeded. #179 was closed at 2027-01-02T09:48:35Z (2027-01-02 01:48:35 PST), after its body was brought in line with the change.
+- T1 to T4 passed, the pin is set from T4, `tests/README.md`, the inventories and `tests/reporting-counts.csv` state the new step and its counts, and the repository change has landed.
 
 ##### GitHub Projection
 
 Title: Keep every mutation series able to run
 Labels: P2-medium, bug, tests
 GitHub Milestone: Backlog
-Observed State: open
+Observed State: closed
 Observed Labels: P2-medium, bug, tests
 Observed Milestone: Backlog
-Last Compared: 2027-01-01T10:47Z (2027-01-01 02:47 PST); remote update time 2027-01-01T10:47:23Z (2027-01-01 02:47:23 PST)
+Last Compared: 2027-01-02T09:48Z (2027-01-02 01:48 PST); remote update time 2027-01-02T09:48:35Z (2027-01-02 01:48:35 PST)
 
 #### G1 - Gate consumers for the acceptance runs
 
